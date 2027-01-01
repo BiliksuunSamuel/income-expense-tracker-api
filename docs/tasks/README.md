@@ -20,5 +20,9 @@ Keep the report short: what changed, check results, deviations from the task, op
 | #   | Task                                                      | Status  |
 | --- | --------------------------------------------------------- | ------- |
 | 001 | [Enforce sign-in codes for app users](001-enforce-user-codes.md) | Approved |
-| 002 | [Remove the unused Google OAuth setup](002-remove-google-oauth-setup.md) | Ready |
-| 003 | SMS codes for app users (spec to follow) | Planned |
+| 002 | [Remove the unused Google OAuth setup](002-remove-google-oauth-setup.md) | Approved |
+| 003 | [Send email through Resend](003-resend-email.md) | Ready |
+
+## Decisions
+
+- 1 Jan 2027: app users' codes stay on email. SMS is expensive and we can only support it in Ghana. LetsFish is only for admin console codes.

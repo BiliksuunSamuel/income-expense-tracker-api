@@ -13,7 +13,6 @@ import loadServices from 'src/functions/load.services';
 import { JwtModule } from '@nestjs/jwt';
 import constants from 'src/constants';
 import loadRepositories from 'src/functions/load.repositories';
-import { GoogleAuthStrategy } from 'src/providers/google.auth.strategy';
 import { LocalStrategy } from 'src/providers/local.strategy';
 import { JwtStrategy } from 'src/providers/jwt.strategy';
 import { PendingJwtStrategy } from 'src/providers/pending-jwt.strategy';
@@ -46,7 +45,6 @@ import { SubscriptionMiddleware } from 'src/middleware/subscription.middleware';
   ],
   controllers: [...loadControllers],
   providers: [
-    GoogleAuthStrategy,
     LocalStrategy,
     JwtStrategy,
     PendingJwtStrategy,

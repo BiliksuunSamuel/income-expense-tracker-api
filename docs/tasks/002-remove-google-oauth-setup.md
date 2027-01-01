@@ -1,6 +1,6 @@
 # 002: Remove the unused Google OAuth setup
 
-Status: Ready
+Status: Approved
 
 ## Why
 
@@ -21,3 +21,23 @@ Git history. Samuel replaces the secret in Google Cloud, which makes the old one
 
 - `grep -rn "GOCSPX" src test docs` finds only this line.
 - All unit tests, the build and the typecheck pass, apart from the two old e2e type errors.
+
+## Completion notes
+
+### What changed
+
+- Nothing used the strategy or guard beyond their own files and `app.module.ts`.
+- Deleted `google.auth.strategy.ts` and `google.guard.ts`, and removed the strategy from `app.module.ts`.
+- `npm uninstall passport-google-oauth20` (Node 22, npm 10). It also removed its own dependencies: `passport-oauth2`, `oauth`, `base64url`, `uid2`. No other version changed.
+
+### Checks
+
+Node 22: 145 of 145 tests pass, build passes, typecheck shows only the two old e2e errors. The search for the secret's prefix in `src`, `test` and `docs` finds only the line under "Done when". The API was not started.
+
+### Open questions
+
+- The secret is still in Git history until it is replaced in Google Cloud.
+
+## Review (1 Jan 2027)
+
+Approved. Only the unused setup and its own packages went. 145 tests, build typecheck: confirmed.

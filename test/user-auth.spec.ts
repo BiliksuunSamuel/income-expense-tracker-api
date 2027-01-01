@@ -1,6 +1,8 @@
 // Before anything reads the configuration: no real secret or database.
 process.env.JwtSecret = 'test-secret';
 process.env.DbConnectionString = 'mongodb://127.0.0.1:1/never-used';
+process.env.ResendApiKey = 're_test';
+process.env.EmailFrom = 'IE Tracker <no-reply@example.com>';
 
 import {
   Controller,
@@ -119,13 +121,14 @@ async function setup(over: Record<string, unknown> = {}) {
   });
 
   const mails: string[] = [];
+  // Stands in for Resend; supertest doesn't use `fetch`.
+  const resend = jest
+    .spyOn(global, 'fetch')
+    .mockImplementation(async (_url, init) => {
+      mails.push(JSON.parse(init.body as string).text);
+      return new Response('{"id":"m1"}', { status: 200 });
+    });
   const mail = new MailService();
-  (mail as any).transporter = {
-    sendMail: async (m: any) => {
-      mails.push(m.text);
-      return { messageId: 'm1' };
-    },
-  };
   const notifications = new NotificationsActor({} as any, {} as any, mail);
   const invoiceActor = {
     setupSubscriptionForNewUser: spawnStateless(start(), () => {}),
@@ -179,7 +182,9 @@ async function setup(over: Record<string, unknown> = {}) {
   /// The code in the latest email, once the actor has sent it.
   const code = async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
-    return /Code is (\d{6})/.exec(mails[mails.length - 1])[1];
+    return /^(\d{6}) is your IE Tracker code\./.exec(
+      mails[mails.length - 1],
+    )[1];
   };
   const api = {
     login: () =>
@@ -222,7 +227,7 @@ async function setup(over: Record<string, unknown> = {}) {
     service,
     jwt,
     mails,
-    mail,
+    resend,
     code,
     api,
     http,
@@ -629,7 +634,7 @@ describe('tokens already issued', () => {
 
 describe('secrets', () => {
   it('no response or log contains a code or token', async () => {
-    const { api, code, row, mail, mails } = await setup();
+    const { api, code, row, resend, mails } = await setup();
     const codes: string[] = [];
     const tokens: string[] = [];
     const responses: unknown[] = [];
@@ -654,10 +659,10 @@ describe('secrets', () => {
     keep(await api.reset(verified.body.data.token));
 
     // A send that fails logs too.
-    (mail as any).transporter.sendMail = async (m: any) => {
-      mails.push(m.text);
-      throw new Error('mail refused');
-    };
+    resend.mockImplementation(async (_url, init) => {
+      mails.push(JSON.parse(init.body as string).text);
+      return new Response('{"message":"mail refused"}', { status: 422 });
+    });
     row.resetCodeLastSentAt = null;
     expect(keep(await api.forgot()).status).toBe(200);
     codes.push(await code());

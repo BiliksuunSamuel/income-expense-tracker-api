@@ -1,6 +1,6 @@
 # 003: Send email through Resend
 
-Status: Ready
+Status: Approved
 
 ## Why
 
@@ -68,3 +68,30 @@ Update `test/user-auth.spec.ts` for the new sender and wording.
 - All unit tests, the build and the typecheck pass, apart from the two old e2e type errors.
 - `grep -rni "nodemailer\\|gmail" src package.json` finds only the app review account in `auth.service.ts`.
 - The report lists the variables Samuel has to set and the ones he can delete.
+
+## Completion notes
+
+### What changed
+
+- `mail.service.ts` sends through Resend with `fetch`, as described. It never logs a fetch error's message, which can quote the key. Runs of 4 or more digits are hidden in Resend's reason, so a code repeated alone can't be logged.
+- `smsNotificationActor` is now `codeEmailActor` and takes `{ to, code }`. The subject, text and HTML are in `src/utils/code-email.ts`, which replaces `accountVerificationMessage`. `SendSmsRequest` became `CodeEmailRequest`.
+- `emailNotificationActor` logged the whole request (address and text). It no longer does.
+- `npm uninstall nodemailer @types/nodemailer`. No other version changed.
+- Added `.nvmrc` and `engines`. New tests in `test/mail.service.spec.ts`; `test/user-auth.spec.ts` updated.
+
+### Variables
+
+- Set: `ResendApiKey`, `EmailFrom`. Optional: `EmailReplyTo`.
+- Delete: `EmailUserName`, `EmailPassword`.
+
+### Checks
+
+Node 22: 158 of 158 tests pass, build passes, typecheck shows only the old e2e errors. The search for `nodemailer` and `gmail` finds only the app review account. The API was not started and nothing was sent to Resend.
+
+### Open questions
+
+- None on the code. A real send is still untried.
+
+## Review (1 Jan 2027)
+
+Approved. Sending, the single retry, the missing-settings case and the log clean-up match the spec. 158 tests, build typecheck: confirmed. Still to do by hand: one real send, then sign up, sign in and forgot password in the app.

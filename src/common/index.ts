@@ -1,4 +1,4 @@
-export class SendSmsRequest {
+export class CodeEmailRequest {
   to: string;
-  message: string;
+  code: string;
 }

@@ -68,10 +68,6 @@ export function toPaginationInfo(object: any): {
   };
 }
 
-export function accountVerificationMessage(code: string): string {
-  return `Acccount verification details have been requested for your account, please do not share this details with anyone.Code is ${code}`;
-}
-
 //convert file extension to base64 filetype
 export function convertFileExtensionToBase64FileType(extension: string) {
   switch (extension) {

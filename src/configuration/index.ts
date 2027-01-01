@@ -9,8 +9,12 @@ export default () => ({
   apiKey: process.env.ApiKey,
   apiSecret: process.env.ApiSecret,
   cloudName: process.env.CloudName,
-  emailPassword: process.env.EmailPassword,
-  emailUsername: process.env.EmailUserName,
+  /// Email goes through Resend. `apiKey` and `from` are required.
+  resend: {
+    apiKey: process.env.ResendApiKey?.trim(),
+    from: process.env.EmailFrom?.trim(),
+    replyTo: process.env.EmailReplyTo?.trim(),
+  },
   googleAuthUrl: process.env.GoogleAuthUrl,
   firebaseProjectId: process.env.FirebaseProjectId,
   firebasePrivateKey: process.env.FirebasePrivateKey?.replace(/\\n/g, '\n'),

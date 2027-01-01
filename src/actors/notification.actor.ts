@@ -4,11 +4,12 @@ import { BaseActor } from './base.actor';
 import { FcmNotificationRequest } from 'src/dtos/notification/fcm.notification.request.dto';
 import { ProxyHttpService } from 'src/services/proxy-http.service';
 import { FirebaseService } from 'src/services/firebase.service';
-import { SendSmsRequest } from 'src/common';
+import { CodeEmailRequest } from 'src/common';
 import { MailService } from 'src/services/mail.service';
 import { EmailRequest } from 'src/dtos/notification/email.request.dto';
 import { SmsNotificationDto } from 'src/dtos/notification/sms-notification.dto';
 import configuration from 'src/configuration';
+import { codeEmail } from 'src/utils/code-email';
 
 interface SmsProviderResponse {
   success?: boolean;
@@ -71,21 +72,20 @@ export class NotificationsActor extends BaseActor {
     this.system,
     async (msg: EmailRequest, ctx) => {
       try {
-        this.logger.debug('received message to send email notification', msg);
+        // Never the message: it holds the address and the email's text.
+        this.logger.debug('received message to send email notification');
         await this.mailService.sendEmail(msg);
       } catch (error) {
         this.logger.error(
           'an error occurred while sending email notification',
-          msg,
           ctx.name,
-          error,
         );
       }
     },
   );
 
   /// Sends an SMS through LetsFish, as LiveArch and Pulse do. Used for admin sign-in
-  /// codes; app users' codes still go by email (smsNotificationActor).
+  /// codes; app users' codes go by email (codeEmailActor).
   sendSmsNotification = spawnStateless(
     this.system,
     async (msg: SmsNotificationDto) => {
@@ -122,23 +122,17 @@ export class NotificationsActor extends BaseActor {
     },
   );
 
-  //handle sending sms notification
-  smsNotificationActor = spawnStateless(
+  /// Emails an app user their sign-in or reset code.
+  codeEmailActor = spawnStateless(
     this.system,
-    async (msg: SendSmsRequest, ctx) => {
+    async (msg: CodeEmailRequest, ctx) => {
       try {
         // Never the message: it carries the code.
-        this.logger.debug('sending sms notification', ctx.name);
-        await this.mailService.sendEmail({
-          to: msg.to,
-          text: msg.message,
-          html: '',
-          subject: 'Verification Code',
-        });
+        this.logger.debug('sending code email', ctx.name);
+        await this.mailService.sendEmail(codeEmail(msg.to, msg.code));
       } catch (error) {
         this.logger.error(
-          'an error occurred while sending sms notification',
-          error?.message,
+          'an error occurred while sending the code email',
           ctx.name,
         );
       }

@@ -21,7 +21,7 @@ Keep the report short: what changed, check results, deviations from the task, op
 | --- | --------------------------------------------------------- | ------- |
 | 001 | [Enforce sign-in codes for app users](001-enforce-user-codes.md) | Approved |
 | 002 | [Remove the unused Google OAuth setup](002-remove-google-oauth-setup.md) | Approved |
-| 003 | [Send email through Resend](003-resend-email.md) | Ready |
+| 003 | [Send email through Resend](003-resend-email.md) | Approved |
 
 ## Decisions
 

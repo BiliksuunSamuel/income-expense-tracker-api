@@ -8,7 +8,6 @@ import { OtpPolicy, UserOtpPolicy } from 'src/constants/otp.policy';
 import { hashOtp, otpMatches } from 'src/utils/otp';
 import { VerifyOtpRequest } from 'src/dtos/auth/verify.otp.request.dto';
 import {
-  accountVerificationMessage,
   generateId,
   generateOtp,
   hashPassword,
@@ -749,14 +748,14 @@ export class AuthService {
     if (!saved) {
       return { wait: waitResponse(OtpPolicy.resendCooldownMs / 1000) };
     }
-    this.sendCodeMessage(user.email, code);
+    this.sendCodeEmail(user.email, code);
     return { expiresAt };
   }
 
-  private sendCodeMessage(to: string, code: string) {
-    dispatch(this.notificationActor.smsNotificationActor, {
+  private sendCodeEmail(to: string, code: string) {
+    dispatch(this.notificationActor.codeEmailActor, {
       to,
-      message: accountVerificationMessage(code),
+      code,
     });
   }
 

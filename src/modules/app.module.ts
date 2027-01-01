@@ -16,6 +16,7 @@ import loadRepositories from 'src/functions/load.repositories';
 import { GoogleAuthStrategy } from 'src/providers/google.auth.strategy';
 import { LocalStrategy } from 'src/providers/local.strategy';
 import { JwtStrategy } from 'src/providers/jwt.strategy';
+import { PendingJwtStrategy } from 'src/providers/pending-jwt.strategy';
 import configuration from 'src/configuration';
 import { AuthMiddleware } from 'src/middleware/auth.middleware';
 import { loadSchemas } from 'src/functions/load.schemas';
@@ -48,6 +49,7 @@ import { SubscriptionMiddleware } from 'src/middleware/subscription.middleware';
     GoogleAuthStrategy,
     LocalStrategy,
     JwtStrategy,
+    PendingJwtStrategy,
     RolesGuard,
     ...loadRepositories,
     ...loadServices,
@@ -70,6 +72,15 @@ export class AppModule {
         { path: 'api/authentication/logout', method: RequestMethod.POST },
         { path: 'api/authentication/profile', method: RequestMethod.GET },
         { path: 'api/authentication/register', method: RequestMethod.POST },
+        // signed out, or only just verified: no plan to check
+        {
+          path: 'api/authentication/forgot-password',
+          method: RequestMethod.PATCH,
+        },
+        {
+          path: 'api/authentication/reset-password',
+          method: RequestMethod.PATCH,
+        },
 
         //billing plans
         { path: 'api/billing-plans', method: RequestMethod.GET }, // get all plans
@@ -110,6 +121,11 @@ export class AppModule {
         { path: 'api/authentication/logout', method: RequestMethod.POST },
         { path: 'api/authentication/google-auth', method: RequestMethod.POST },
         { path: 'api/authentication/register', method: RequestMethod.POST },
+        // whatever token comes with it, asking to reset needs none
+        {
+          path: 'api/authentication/forgot-password',
+          method: RequestMethod.PATCH,
+        },
         // the website's pricing
         { path: 'api/billing-plans/public', method: RequestMethod.GET },
       )

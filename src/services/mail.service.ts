@@ -21,7 +21,8 @@ export class MailService {
   //send email
   async sendEmail(request: EmailRequest): Promise<void> {
     try {
-      this.logger.debug('sending email', request);
+      // Never the request or its body: codes are sent this way.
+      this.logger.debug(`sending email: ${request.subject}`);
       var res = await this.transporter.sendMail({
         from: 'bhills7704@gmail.com',
         to: request.to,
@@ -29,12 +30,11 @@ export class MailService {
         html: request.html,
         text: request.text,
       });
-      this.logger.debug('response from sending email', res);
+      this.logger.debug(`email sent: ${res.messageId}`);
     } catch (error) {
       this.logger.error(
-        'an error occurred while sending emali',
-        request,
-        error,
+        'an error occurred while sending email',
+        error?.message,
       );
     }
   }

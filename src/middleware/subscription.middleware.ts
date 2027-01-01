@@ -1,5 +1,6 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
+import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
 import { AuthService } from 'src/services/auth.service';
 import { BillingCycleService } from 'src/services/billing-cycle.service';
 import { toPaginationInfo } from 'src/utils';
@@ -23,8 +24,17 @@ export class SubscriptionMiddleware implements NestMiddleware {
   ) {}
 
   async use(req: Request, res: Response, next: NextFunction) {
+    let authInfo: UserJwtDetails | null;
     try {
-      const authInfo = await this.authService.getAuthDetails(req);
+      authInfo = await this.authService.getAuthDetails(req);
+    } catch (error) {
+      // Not 401, which would sign the app out.
+      this.logger.error('Could not check who is asking', error?.message);
+      return res
+        .status(503)
+        .send({ message: 'Service unavailable. Try again shortly.' });
+    }
+    try {
       if (!authInfo?.user) {
         return res.status(401).send({ message: 'Unauthorized' });
       }

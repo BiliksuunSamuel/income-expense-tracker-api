@@ -3,7 +3,9 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AuthResponse } from 'src/dtos/auth/auth.response.dto';
-import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
+import { OtpPurpose, UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
+import { OtpPolicy, UserOtpPolicy } from 'src/constants/otp.policy';
+import { hashOtp, otpMatches } from 'src/utils/otp';
 import { VerifyOtpRequest } from 'src/dtos/auth/verify.otp.request.dto';
 import {
   accountVerificationMessage,
@@ -13,6 +15,7 @@ import {
   verifyPassword,
 } from 'src/utils';
 import { toUserReponse } from 'src/extensions/user.entensions';
+import { UserResponse } from 'src/dtos/user/user.response.dto';
 import { LoginRequest } from 'src/dtos/auth/login.request.dto';
 import { NotificationsActor } from 'src/actors/notification.actor';
 import { dispatch } from 'nact';
@@ -33,6 +36,28 @@ import { SubscriptionService } from './subscription.service';
 import { Request } from 'express';
 import { InvoiceActor } from 'src/actors/invoice.actor';
 
+/// Where a code is kept. Login and signup share one; reset has its own.
+const SIGN_IN_CODE = {
+  hash: 'verificationCodeHash',
+  expiresAt: 'otpExpiryTime',
+  attempts: 'otpAttempts',
+  lastSentAt: 'lastOtpSentAt',
+  windowStartedAt: 'otpWindowStartedAt',
+  sends: 'otpSendsInWindow',
+} as const;
+const RESET_CODE = {
+  hash: 'resetCodeHash',
+  expiresAt: 'resetCodeExpiresAt',
+  attempts: 'resetCodeAttempts',
+  lastSentAt: 'resetCodeLastSentAt',
+  windowStartedAt: 'resetCodeWindowStartedAt',
+  sends: 'resetCodeSendsInWindow',
+} as const;
+
+function codeFields(purpose: OtpPurpose) {
+  return purpose === 'reset' ? RESET_CODE : SIGN_IN_CODE;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -46,36 +71,20 @@ export class AuthService {
     private readonly invoiceActor: InvoiceActor,
   ) {}
 
+  /// Who the request's session token belongs to; null without a good one.
+  /// Throws when the database fails, which isn't the same as signed out.
   async getAuthDetails(req: Request): Promise<UserJwtDetails | null> {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token || token === 'null' || token === 'undefined') return null;
+    let payload: UserJwtDetails;
     try {
-      const token = req.headers.authorization?.split(' ')[1];
-      if (
-        token &&
-        token !== 'null' &&
-        token !== 'undefined' &&
-        token !== 'Bearer null' &&
-        token !== 'Bearer undefined'
-      ) {
-        try {
-          const decondedToken =
-            await this.jwtService.verifyAsync<UserJwtDetails>(token);
-          if (decondedToken) {
-            const user = await this.userRepository
-              .findOne({ id: decondedToken.id })
-              .lean();
-            decondedToken.user = user;
-          }
-          return decondedToken;
-        } catch (error) {
-          this.logger.error('Error in GetAuthDetails Middleware', error);
-          return null;
-        }
-      }
-      return null;
-    } catch (error) {
-      this.logger.error('an error occurred getting auth details', error);
+      payload = await this.jwtService.verifyAsync<UserJwtDetails>(token);
+    } catch {
       return null;
     }
+    if (!payload?.id || payload.pending) return null;
+    payload.user = await this.userRepository.findOne({ id: payload.id }).lean();
+    return payload;
   }
 
   //handle update user fcm token
@@ -191,6 +200,7 @@ export class AuthService {
   async resetPassword(
     request: ResetPasswordRequestDto,
     auth: UserJwtDetails,
+    now = new Date(),
   ): Promise<ApiResponseDto<AuthResponse>> {
     try {
       if (request.password !== request.confirmPassword) {
@@ -200,26 +210,32 @@ export class AuthService {
         };
       }
 
-      const user = await this.userRepository.findOne({ id: auth.id }).lean();
+      const password = await hashPassword(request.password);
+      // Checked and closed in one step, so the window is used only once.
+      const user = await this.userRepository
+        .findOneAndUpdate(
+          { id: auth.id, resetAllowedUntil: { $gt: now } },
+          {
+            $set: {
+              password,
+              updatedAt: now,
+              updatedBy: auth.email,
+              isLoggedIn: true,
+              tokenId: generateId(),
+              authenticated: true,
+              resetPassword: false,
+              resetAllowedUntil: null,
+              verificationCodeHash: null,
+              resetCodeHash: null,
+            },
+          },
+          { new: true },
+        )
+        .lean();
       if (!user) {
         return {
-          message: 'Account not found',
-          code: HttpStatus.NOT_FOUND,
-        };
-      }
-      user.password = await hashPassword(request.password);
-      user.updatedAt = new Date();
-      user.isLoggedIn = true;
-      user.updatedBy = auth.email;
-      user.tokenId = generateId();
-      user.authenticated = true;
-      user.resetPassword = false;
-      const { _id, ...others } = user as any;
-      const res = await this.userRepo.updateAsync(user.email, { ...others });
-      if (!res) {
-        return {
-          message: 'An error occurred while authenticating account',
-          code: HttpStatus.FAILED_DEPENDENCY,
+          message: 'Verify a new code before changing your password.',
+          code: HttpStatus.FORBIDDEN,
         };
       }
       const response: AuthResponse = {
@@ -246,7 +262,10 @@ export class AuthService {
   }
 
   //handle forgot password
-  async forgotPassword(email: string): Promise<ApiResponseDto<AuthResponse>> {
+  async forgotPassword(
+    email: string,
+    now = new Date(),
+  ): Promise<ApiResponseDto<AuthResponse>> {
     try {
       const user = await this.userRepo.getByEmailAsync(email);
       if (!user) {
@@ -255,39 +274,11 @@ export class AuthService {
           code: HttpStatus.NOT_FOUND,
         };
       }
-      user.verificationCode = generateOtp();
-      user.updatedAt = new Date();
-      user.isLoggedIn = false;
-      user.tokenId = generateId();
-      user.authenticated = false;
-      user.resetPassword = true;
-      const { _id, ...others } = user as any;
-      const res = await this.userRepo.updateAsync(user.email, { ...others });
-      if (!res) {
-        return {
-          message: 'Sorry,an error occured',
-          code: HttpStatus.FAILED_DEPENDENCY,
-        };
-      }
-      dispatch(this.notificationActor.smsNotificationActor, {
-        to: user.email,
-        message: accountVerificationMessage(user.verificationCode),
-      });
-      const payload: UserJwtDetails = {
-        id: user.id,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-        tokenId: user.tokenId,
-      };
+      const sent = await this.sendCode(user, 'reset', now);
+      if ('wait' in sent) return sent.wait;
       return {
         code: HttpStatus.OK,
-        data: {
-          user: toUserReponse({
-            ...user,
-            isLoggedIn: false,
-          }),
-          token: await this.jwtService.signAsync(payload),
-        },
+        data: await this.pendingResponse(user, 'reset', sent.expiresAt),
       };
     } catch (error) {
       this.logger.error('an error occurred while resetting password', error);
@@ -303,15 +294,6 @@ export class AuthService {
     request: GoogleAuthUserRequestDto,
   ): Promise<ApiResponseDto<AuthResponse>> {
     try {
-      const decodedGoogleAuthTokeInfo = await this.jwtService.decode(
-        request.accessToken,
-      );
-
-      this.logger.debug(
-        'Decoded Google Auth Token Info',
-        decodedGoogleAuthTokeInfo,
-      );
-
       const googleUserInfo =
         await this.proxyHttpService.request<GoogleAuthUserInfo>({
           method: 'get',
@@ -365,8 +347,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error(
         'an error occurred while authenticating account',
-        error,
-        request,
+        error?.message,
       );
       return {
         message: 'Sorry,something went wrong',
@@ -377,6 +358,7 @@ export class AuthService {
 
   async registerUser(
     request: UserRegisterRequest,
+    now = new Date(),
   ): Promise<ApiResponseDto<AuthResponse>> {
     try {
       const emailUser = await this.userRepo.getByEmailAsync(request.email);
@@ -392,7 +374,7 @@ export class AuthService {
         createdAt: new Date(),
         updatedAt: new Date(),
         isLoggedIn: false,
-        verificationCode: generateOtp(),
+        verificationCode: undefined,
         tokenId: generateId(),
         picture: null,
         status: UserStatus.Active,
@@ -406,7 +388,7 @@ export class AuthService {
         emailVerified: false,
         authenticated: false,
         resetPassword: false,
-        otpExpiryTime: new Date(new Date().getTime() + 10 * 60000),
+        otpExpiryTime: null,
         role: UserRole.User, // Default role set to User
       };
       const user = await this.userRepo.addAsync(newUser);
@@ -417,23 +399,11 @@ export class AuthService {
         };
       }
 
-      dispatch(this.notificationActor.smsNotificationActor, {
-        to: user.email,
-        message: accountVerificationMessage(user.verificationCode),
-      });
-
-      const payload: UserJwtDetails = {
-        id: user.id,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-        tokenId: user.tokenId,
-      };
+      const sent = await this.sendCode(user, 'signup', now);
+      if ('wait' in sent) return sent.wait;
       return {
         code: HttpStatus.CREATED,
-        data: {
-          user: toUserReponse(user),
-          token: await this.generateToken(payload),
-        },
+        data: await this.pendingResponse(user, 'signup', sent.expiresAt),
       };
     } catch (error) {
       this.logger.error('an error occurred while registering user', error);
@@ -444,53 +414,101 @@ export class AuthService {
     }
   }
 
+  /// The right code, for the purpose it was sent for, starts a session.
   async verifyOtpCode(
     request: VerifyOtpRequest,
     auth: UserJwtDetails,
+    now = new Date(),
   ): Promise<ApiResponseDto<AuthResponse>> {
     try {
-      const user = await this.userRepository.findOne({ id: auth.id }).lean();
-      if (!user) {
+      const account = await this.pendingAccount(auth);
+      if (!account) {
         return {
           message: 'Account not found',
           code: HttpStatus.NOT_FOUND,
         };
       }
 
-      if (user.otpExpiryTime < new Date()) {
-        return {
-          message: 'Verification code has expired',
-          code: HttpStatus.UNAUTHORIZED,
-        };
+      const reset = auth.pending === 'reset';
+      const fields = codeFields(auth.pending);
+      const hash = account[fields.hash];
+      if (!hash) {
+        return CommonResponses.UnauthorizedResponse(
+          'That code has ended. Ask for a new one.',
+        );
+      }
+      // A login code can't finish a signup, or the other way round.
+      if (!reset && account.otpPurpose !== auth.pending) {
+        return CommonResponses.UnauthorizedResponse(
+          'Invalid verification code',
+        );
+      }
+      const expiresAt = account[fields.expiresAt];
+      if (!expiresAt || new Date(expiresAt) <= now) {
+        await this.forgetCode(account.id, auth.pending, hash);
+        return CommonResponses.UnauthorizedResponse(
+          'Verification code has expired',
+        );
       }
 
-      if (request.code !== user.verificationCode) {
-        return {
-          message: 'Invalid verification code',
-          code: HttpStatus.UNAUTHORIZED,
-        };
+      // Each guess is counted before it is checked, in one atomic step, so
+      // parallel requests can't get extra guesses.
+      const counted = await this.userRepository
+        .findOneAndUpdate(
+          {
+            id: account.id,
+            [fields.hash]: hash,
+            [fields.attempts]: { $lt: OtpPolicy.maxAttempts },
+          },
+          { $inc: { [fields.attempts]: 1 } },
+          { new: true },
+        )
+        .lean();
+      const tooManyWrong = 'Too many wrong codes. Ask for a new one.';
+      if (!counted) {
+        return CommonResponses.UnauthorizedResponse(tooManyWrong);
+      }
+      if (!otpMatches(String(request.code ?? ''), hash)) {
+        if (counted[fields.attempts] >= OtpPolicy.maxAttempts) {
+          await this.forgetCode(account.id, auth.pending, hash);
+          return CommonResponses.UnauthorizedResponse(tooManyWrong);
+        }
+        return CommonResponses.UnauthorizedResponse(
+          'Invalid verification code',
+        );
       }
 
-      user.updatedAt = new Date();
-      user.isLoggedIn = true;
-      user.updatedBy = auth.email;
-      user.verificationCode = generateOtp();
-      user.tokenId = generateId();
-      user.authenticated = true;
-      user.emailVerified = true;
-      user.fcmToken = request.fcmToken;
-      const { _id, ...others } = user as any;
-      const res = await this.userRepo.updateAsync(user.email, { ...others });
-      dispatch(this.invoiceActor.setupSubscriptionForNewUser, {
-        user: res,
-      });
-
-      if (!res) {
-        return {
-          message: 'An error occurred while authenticating account',
-          code: HttpStatus.FAILED_DEPENDENCY,
-        };
+      // Only the request that takes the code away gets the session.
+      const user = await this.userRepository
+        .findOneAndUpdate(
+          { id: account.id, [fields.hash]: hash },
+          {
+            $set: {
+              [fields.hash]: null,
+              [fields.attempts]: 0,
+              updatedAt: now,
+              updatedBy: account.email,
+              isLoggedIn: true,
+              tokenId: generateId(),
+              authenticated: true,
+              emailVerified: true,
+              fcmToken: request.fcmToken,
+              resetPassword: reset,
+              resetAllowedUntil: reset
+                ? new Date(now.getTime() + UserOtpPolicy.resetWindowMs)
+                : null,
+            },
+            $unset: { verificationCode: 1 },
+          },
+          { new: true },
+        )
+        .lean();
+      if (!user) {
+        return CommonResponses.UnauthorizedResponse(
+          'That code has ended. Ask for a new one.',
+        );
       }
+      dispatch(this.invoiceActor.setupSubscriptionForNewUser, { user });
 
       //delay for 1 second to allow user subscription to be set up
       await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -559,53 +577,26 @@ export class AuthService {
   }
 
   // resend verification code;
-  async resendOtp(data: UserJwtDetails): Promise<ApiResponseDto<AuthResponse>> {
+  async resendOtp(
+    data: UserJwtDetails,
+    now = new Date(),
+  ): Promise<ApiResponseDto<AuthResponse>> {
     try {
-      const user = await this.userRepository.findOne({ id: data.id }).lean();
+      const user = await this.pendingAccount(data);
       if (!user) {
         return {
           message: 'user not found',
           code: HttpStatus.NOT_FOUND,
         };
       }
-      user.verificationCode = generateOtp();
-      user.isLoggedIn = false;
-      user.updatedAt = new Date();
-      user.tokenId = generateId();
-      user.authenticated = false;
-      user.otpExpiryTime = new Date(new Date().getTime() + 10 * 60000);
-      const { _id, ...others } = user as any;
-      var res = await this.userRepo.updateAsync(user.email, { ...others });
-      if (!res) {
-        return {
-          message: 'Sorry,an error occured',
-          code: HttpStatus.FAILED_DEPENDENCY,
-        };
-      }
-
-      dispatch(this.notificationActor.smsNotificationActor, {
-        to: user.email,
-        message: accountVerificationMessage(user.verificationCode),
-      });
-
-      const payload: UserJwtDetails = {
-        id: user.id,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-        tokenId: user.tokenId,
-      };
+      const sent = await this.sendCode(user, data.pending, now);
+      if ('wait' in sent) return sent.wait;
       return {
         code: HttpStatus.OK,
-        data: {
-          user: toUserReponse({
-            ...user,
-            isLoggedIn: false,
-          }),
-          token: await this.jwtService.signAsync(payload),
-        },
+        data: await this.pendingResponse(user, data.pending, sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred while resending otp', data, error);
+      this.logger.error('an error occurred while resending otp', error);
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -614,9 +605,12 @@ export class AuthService {
   }
 
   //This method is called by the validateUser method
-  async login(request: LoginRequest): Promise<ApiResponseDto<AuthResponse>> {
+  async login(
+    request: LoginRequest,
+    now = new Date(),
+  ): Promise<ApiResponseDto<AuthResponse>> {
     try {
-      let user = await this.userRepo.getByEmailAsync(request.email);
+      const user = await this.userRepo.getByEmailAsync(request.email);
       if (!user) {
         return {
           message: 'Incorrect email address or password',
@@ -631,7 +625,10 @@ export class AuthService {
         };
       }
 
-      var passwordMatch = await verifyPassword(request.password, user.password);
+      const passwordMatch = await verifyPassword(
+        request.password,
+        user.password,
+      );
       if (!passwordMatch) {
         return {
           message: 'Incorrect email address or password',
@@ -639,57 +636,179 @@ export class AuthService {
         };
       }
 
+      // The app review account needs no code after the right password.
       const systemEmail = 'incomeexpense.montrac@gmail.com';
+      if (user.email === systemEmail) return this.startReviewSession(user, now);
 
-      user.verificationCode = generateOtp();
-      user.isLoggedIn = user.email === systemEmail;
-      user.updatedAt = new Date();
-      user.tokenId = generateId();
-      user.updatedBy = user.email;
-      user.updatedAt = new Date();
-      user.resetPassword = false;
-      user.authenticated = user.email === systemEmail;
-      user.otpExpiryTime = new Date(new Date().getTime() + 10 * 60000);
-      const { _id, ...others } = user as any;
-      const res = await this.userRepo.updateAsync(user.email, { ...others });
-
-      if (!res) {
-        return {
-          message: 'Sorry,an error occured',
-          code: HttpStatus.FAILED_DEPENDENCY,
-        };
-      }
-
-      if (user.email !== systemEmail) {
-        dispatch(this.notificationActor.smsNotificationActor, {
-          to: user.email,
-          message: accountVerificationMessage(user.verificationCode),
-        });
-      }
-
-      const payload: UserJwtDetails = {
-        id: user.id,
-        phoneNumber: user.phoneNumber,
-        email: user.email,
-        tokenId: user.tokenId,
-      };
+      const sent = await this.sendCode(user, 'login', now);
+      if ('wait' in sent) return sent.wait;
       return {
         code: HttpStatus.OK,
-        data: {
-          user: toUserReponse({
-            ...user,
-            isLoggedIn: user.email === systemEmail,
-          }),
-          token: await this.jwtService.signAsync(payload),
-        },
+        data: await this.pendingResponse(user, 'login', sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred during user login', error, request);
+      this.logger.error('an error occurred during user login', error);
       return {
         message: 'sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
       };
     }
+  }
+
+  private async startReviewSession(
+    account: User,
+    now: Date,
+  ): Promise<ApiResponseDto<AuthResponse>> {
+    const user = await this.userRepository
+      .findOneAndUpdate(
+        { id: account.id },
+        {
+          $set: {
+            isLoggedIn: true,
+            authenticated: true,
+            resetPassword: false,
+            tokenId: generateId(),
+            updatedAt: now,
+            updatedBy: account.email,
+          },
+          $unset: { verificationCode: 1 },
+        },
+        { new: true },
+      )
+      .lean();
+    if (!user) {
+      return {
+        message: 'Sorry,an error occured',
+        code: HttpStatus.FAILED_DEPENDENCY,
+      };
+    }
+    return {
+      code: HttpStatus.OK,
+      data: {
+        user: toUserReponse(user),
+        token: await this.generateToken({
+          id: user.id,
+          email: user.email,
+          phoneNumber: user.phoneNumber,
+          tokenId: user.tokenId,
+        }),
+      },
+    };
+  }
+
+  /// Makes and sends a code, within the limits; or the response to wait.
+  /// Leaves the user's sessions alone: anyone who knows an email can ask.
+  private async sendCode(
+    user: User,
+    purpose: OtpPurpose,
+    now: Date,
+  ): Promise<{ expiresAt: Date } | { wait: ApiResponseDto<any> }> {
+    const fields = codeFields(purpose);
+    const lastSentAt = user[fields.lastSentAt];
+    const last = lastSentAt ? new Date(lastSentAt).getTime() : 0;
+    const sinceLast = now.getTime() - last;
+    if (last && sinceLast < OtpPolicy.resendCooldownMs) {
+      const seconds = Math.ceil(
+        (OtpPolicy.resendCooldownMs - sinceLast) / 1000,
+      );
+      return { wait: waitResponse(seconds) };
+    }
+    let windowStart = user[fields.windowStartedAt]
+      ? new Date(user[fields.windowStartedAt])
+      : now;
+    let sends = user[fields.sends] ?? 0;
+    if (now.getTime() - windowStart.getTime() > OtpPolicy.windowMs) {
+      windowStart = now;
+      sends = 0;
+    }
+    if (sends >= OtpPolicy.maxSendsPerWindow) {
+      return { wait: tooMany('Too many codes. Try again in an hour.') };
+    }
+
+    const code = generateOtp();
+    const expiresAt = new Date(now.getTime() + UserOtpPolicy.ttlMs);
+    // Only if no other request has sent one since we read the user.
+    const saved = await this.userRepository
+      .findOneAndUpdate(
+        { id: user.id, [fields.lastSentAt]: lastSentAt ?? null },
+        {
+          $set: {
+            [fields.hash]: hashOtp(code),
+            [fields.expiresAt]: expiresAt,
+            [fields.attempts]: 0,
+            [fields.lastSentAt]: now,
+            [fields.windowStartedAt]: windowStart,
+            [fields.sends]: sends + 1,
+            ...(purpose !== 'reset' && { otpPurpose: purpose }),
+          },
+          $unset: { verificationCode: 1 },
+        },
+        { new: true },
+      )
+      .lean();
+    if (!saved) {
+      return { wait: waitResponse(OtpPolicy.resendCooldownMs / 1000) };
+    }
+    this.sendCodeMessage(user.email, code);
+    return { expiresAt };
+  }
+
+  private sendCodeMessage(to: string, code: string) {
+    dispatch(this.notificationActor.smsNotificationActor, {
+      to,
+      message: accountVerificationMessage(code),
+    });
+  }
+
+  /// The reply while a code is awaited. `authenticated: false` sends the app
+  /// to its code screen; the stored user is not changed.
+  private async pendingResponse(
+    user: User,
+    purpose: OtpPurpose,
+    expiresAt: Date,
+  ): Promise<AuthResponse> {
+    const flags = {
+      isLoggedIn: false,
+      authenticated: false,
+      resetPassword: purpose === 'reset',
+      otpExpiryTime: expiresAt,
+    };
+    // Anyone who knows an email can ask to reset, so that reply (and its
+    // token) holds nothing about the account they didn't already know.
+    const reset = purpose === 'reset';
+    return {
+      user: reset
+        ? ({ email: user.email, ...flags } as unknown as UserResponse)
+        : toUserReponse({ ...user, ...flags, tokenId: null }),
+      token: await this.jwtService.signAsync(
+        reset
+          ? { email: user.email, pending: purpose }
+          : {
+              id: user.id,
+              email: user.email,
+              phoneNumber: user.phoneNumber,
+              pending: purpose,
+            },
+        { expiresIn: UserOtpPolicy.pendingTokenTtl },
+      ),
+    };
+  }
+
+  /// The account a pending token is for.
+  private pendingAccount(auth: UserJwtDetails) {
+    return this.userRepository
+      .findOne(
+        auth.pending === 'reset' ? { email: auth.email } : { id: auth.id },
+      )
+      .lean();
+  }
+
+  private forgetCode(userId: string, purpose: OtpPurpose, hash: string) {
+    const fields = codeFields(purpose);
+    return this.userRepository.updateOne(
+      { id: userId, [fields.hash]: hash },
+      { $set: { [fields.hash]: null, [fields.attempts]: 0 } },
+    );
   }
 
   async validateUser(username: string): Promise<User> {
@@ -706,4 +825,12 @@ export class AuthService {
   async generateToken(payload: UserJwtDetails): Promise<string> {
     return await this.jwtService.signAsync(payload);
   }
+}
+
+function tooMany(message: string): ApiResponseDto<any> {
+  return { code: 429, message, data: null } as ApiResponseDto<any>;
+}
+
+function waitResponse(seconds: number): ApiResponseDto<any> {
+  return tooMany(`Wait ${seconds}s before asking for another code.`);
 }

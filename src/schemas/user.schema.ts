@@ -72,6 +72,50 @@ export class User extends BaseSchema {
   @ApiProperty()
   otpExpiryTime: Date;
 
+  /// hashOtp() of the code waiting to be entered; the code itself is never
+  /// stored. Server-only, as are the fields down to resetAllowedUntil.
+  @Prop({ type: String })
+  verificationCodeHash?: string | null;
+
+  @Prop({ type: String })
+  otpPurpose?: string;
+
+  @Prop()
+  otpAttempts?: number;
+
+  @Prop()
+  lastOtpSentAt?: Date;
+
+  @Prop()
+  otpWindowStartedAt?: Date;
+
+  @Prop()
+  otpSendsInWindow?: number;
+
+  /// A password reset code has its own limits, so that asking for one (which
+  /// needs no password) never gets in the way of signing in. Server-only.
+  @Prop({ type: String })
+  resetCodeHash?: string | null;
+
+  @Prop()
+  resetCodeExpiresAt?: Date;
+
+  @Prop()
+  resetCodeAttempts?: number;
+
+  @Prop()
+  resetCodeLastSentAt?: Date;
+
+  @Prop()
+  resetCodeWindowStartedAt?: Date;
+
+  @Prop()
+  resetCodeSendsInWindow?: number;
+
+  /// Until when reset-password is allowed, after a reset code is verified.
+  @Prop({ type: Date })
+  resetAllowedUntil?: Date | null;
+
   @Prop()
   @ApiProperty()
   currency: string;

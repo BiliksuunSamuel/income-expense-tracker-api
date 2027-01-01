@@ -1,6 +1,6 @@
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import constants from 'src/constants';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
 
@@ -15,6 +15,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any): Promise<UserJwtDetails> {
+    // A sign-in still waiting for its code is not a session.
+    if (!payload?.id || payload.pending) throw new UnauthorizedException();
     return {
       id: payload.id,
       phoneNumber: payload?.phoneNumber,

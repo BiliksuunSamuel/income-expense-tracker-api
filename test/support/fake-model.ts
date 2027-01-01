@@ -19,6 +19,8 @@ export function model(rows: any[]) {
       });
     }
     if (Array.isArray(value)) return value.includes(v);
+    // As Mongo: null also matches a field that isn't there.
+    if (v === null) return value == null;
     return num(value) === num(v);
   };
   const matches = (row: any, q: any): boolean =>
@@ -26,8 +28,9 @@ export function model(rows: any[]) {
       k === '$or' ? v.some((part: any) => matches(row, part)) : test(row[k], v),
     );
   const apply = (row: any, update: any) => {
-    const { $set, $push, $inc, $setOnInsert, ...plain } = update;
+    const { $set, $unset, $push, $inc, $setOnInsert, ...plain } = update;
     Object.assign(row, plain, $set ?? {});
+    for (const k of Object.keys($unset ?? {})) delete row[k];
     for (const [k, v] of Object.entries($push ?? {})) row[k] = [...(row[k] ?? []), v];
     for (const [k, v] of Object.entries($inc ?? {})) row[k] = (row[k] ?? 0) + (v as number);
   };

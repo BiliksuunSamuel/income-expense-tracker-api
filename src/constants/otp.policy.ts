@@ -11,3 +11,13 @@ export const OtpPolicy = {
   maxSendsPerWindow: 5,
   windowMs: 60 * 60 * 1000,
 };
+
+/// App users' codes travel by email, so they get longer than the console's.
+/// Guess and send limits are OtpPolicy's.
+export const UserOtpPolicy = {
+  ttlMs: 10 * 60 * 1000,
+  /// How long a sign-in waiting for its code can still verify or resend.
+  pendingTokenTtl: '30m',
+  /// How long after a reset code is verified the password can be changed.
+  resetWindowMs: 10 * 60 * 1000,
+};

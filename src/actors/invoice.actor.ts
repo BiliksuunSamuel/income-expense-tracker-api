@@ -39,7 +39,7 @@ export class InvoiceActor extends BaseActor {
     this.system,
     async (msg: { user: User }, ctx) => {
       try {
-        this.logger.log('Setting up subscription for new user', msg);
+        this.logger.log('Setting up subscription for new user', msg.user?.id);
 
         const user = msg.user;
         const billingPlan = await this.billingPlanRepository

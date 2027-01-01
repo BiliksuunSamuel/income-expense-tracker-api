@@ -127,7 +127,8 @@ export class NotificationsActor extends BaseActor {
     this.system,
     async (msg: SendSmsRequest, ctx) => {
       try {
-        this.logger.debug('sending sms notification', msg, ctx.name);
+        // Never the message: it carries the code.
+        this.logger.debug('sending sms notification', ctx.name);
         await this.mailService.sendEmail({
           to: msg.to,
           text: msg.message,
@@ -137,8 +138,7 @@ export class NotificationsActor extends BaseActor {
       } catch (error) {
         this.logger.error(
           'an error occurred while sending sms notification',
-          error,
-          msg,
+          error?.message,
           ctx.name,
         );
       }

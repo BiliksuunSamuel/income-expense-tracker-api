@@ -32,10 +32,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : 'Internal server error';
 
     this.logger.error(`HTTP Exception:`, JSON.stringify(message), exception, {
-      requestBody,
+      // Sign-in bodies hold passwords and codes; the header holds the token.
+      requestBody: /\/(authentication|admin\/auth)\//.test(requestUrl)
+        ? '[hidden]'
+        : requestBody,
       requestMethod,
       requestUrl,
-      requestHeaders,
+      requestHeaders: { ...requestHeaders, authorization: undefined },
       requestQuery,
     });
 

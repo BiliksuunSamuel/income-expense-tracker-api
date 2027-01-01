@@ -67,7 +67,7 @@ export class UserRepository {
 
   //hanndle google auth
   async handleGoogleAuthAsync(request: GoogleAuthRequestDto): Promise<User> {
-    this.logger.debug('Handling google auth', request);
+    this.logger.debug('Handling google auth');
     const userByEmail = await this.userRepository
       .findOne({ email: request.email })
       .lean();

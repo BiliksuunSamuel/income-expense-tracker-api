@@ -22,6 +22,7 @@ import { CurrencyRequest } from 'src/dtos/user/currency.request.dto';
 import { UpdateFcmTokenRequest } from 'src/dtos/user/update.fcm.token.request.dto';
 import { AuthService } from 'src/services/auth.service';
 import { JwtAuthGuard } from 'src/providers/jwt-auth..guard';
+import { PendingAuthGuard } from 'src/providers/pending-auth.guard';
 
 @Controller('api/authentication')
 @ApiTags('Authentication')
@@ -97,7 +98,7 @@ export class AuthController {
     response.status(res.code).send(res);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(PendingAuthGuard)
   @Post('otp-resend')
   async resendOtp(@AuthUser() user: UserJwtDetails, @Res() response: Response) {
     const res = await this.authService.resendOtp(user);
@@ -105,7 +106,7 @@ export class AuthController {
   }
 
   @Patch('otp-verify')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(PendingAuthGuard)
   async verify(
     @Body() request: VerifyOtpRequest,
     @AuthUser() user: UserJwtDetails,

@@ -23,15 +23,24 @@ export class AuthMiddleware implements NestMiddleware {
       this.logger.log('request query details', req.query);
     }
     if (token) {
+      let payload: UserJwtDetails;
       try {
-        const decondedToken =
-          await this.jwtService.verifyAsync<UserJwtDetails>(token);
-        this.logger.debug('Decoded Token', decondedToken);
-        const user = await this.userRepository.getByIdAsync(decondedToken.id);
-        if (!user) {
-          return res.status(401).send({ message: 'Unauthorized' });
-        }
-        if (user.tokenId !== decondedToken.tokenId) {
+        payload = await this.jwtService.verifyAsync<UserJwtDetails>(token);
+      } catch {
+        return res.status(401).send({ message: 'Unauthorized' });
+      }
+      // A sign-in still waiting for its code is not a session.
+      if (!payload?.id || payload.pending) {
+        return res.status(401).send({ message: 'Unauthorized' });
+      }
+      try {
+        const user = await this.userRepository.getByIdAsync(payload.id);
+        // `authenticated` is missing on older users: only false is refused.
+        if (
+          !user ||
+          user.tokenId !== payload.tokenId ||
+          user.authenticated === false
+        ) {
           return res.status(401).send({ message: 'Unauthorized' });
         }
         if (user.status === UserStatus.Inactive) {
@@ -40,7 +49,10 @@ export class AuthMiddleware implements NestMiddleware {
             .send({ message: 'This account is suspended. Contact support.' });
         }
       } catch (error) {
-        this.logger.error('Error in AuthMiddleware', error);
+        this.logger.error('Error in AuthMiddleware', error?.message);
+        return res
+          .status(503)
+          .send({ message: 'Service unavailable. Try again shortly.' });
       }
     }
     next();

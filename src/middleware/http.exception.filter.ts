@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { EDGE_KEY_HEADER } from './edge-key';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -38,7 +39,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : requestBody,
       requestMethod,
       requestUrl,
-      requestHeaders: { ...requestHeaders, authorization: undefined },
+      requestHeaders: {
+        ...requestHeaders,
+        authorization: undefined,
+        [EDGE_KEY_HEADER]: undefined,
+      },
       requestQuery,
     });
 

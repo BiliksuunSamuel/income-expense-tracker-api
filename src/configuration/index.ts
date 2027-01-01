@@ -5,6 +5,17 @@ dotenv.config();
 export default () => ({
   port: parseInt(process.env.PORT, 0) || parseInt(process.env.Port, 0),
   dbConnectionString: process.env.DbConnectionString,
+  isProduction: process.env.NODE_ENV === 'production',
+  /// The sites whose pages may call the API from a browser.
+  webOrigins: (
+    process.env.WebOrigins?.trim() ||
+    'https://iet-console.plinthconsult.com,https://iet.plinthconsult.com'
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  /// What Cloudflare sends in `X-Edge-Key`. Unset: nothing is checked.
+  edgeKey: process.env.EdgeKey?.trim(),
   jwtScret: process.env.JwtSecret,
   apiKey: process.env.ApiKey,
   apiSecret: process.env.ApiSecret,

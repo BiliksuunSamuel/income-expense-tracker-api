@@ -23,7 +23,8 @@ Keep the report short: what changed, check results, deviations from the task, op
 | 002 | [Remove the unused Google OAuth setup](002-remove-google-oauth-setup.md) | Approved |
 | 003 | [Send email through Resend](003-resend-email.md) | Approved |
 | 004 | [Accept only known callers](004-known-callers.md) | Approved |
-| 005 | [Sign-in on the socket](005-sign-in-socket.md) | Ready |
+| 005 | [Sign-in on the socket](005-sign-in-socket.md) | Approved |
+| 006 | [Keep personal data out of the logs](006-log-clean-up.md) | Ready |
 
 ## Decisions
 

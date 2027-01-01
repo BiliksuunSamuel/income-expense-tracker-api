@@ -1,10 +1,9 @@
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { NextFunction, Request, Response } from 'express';
-import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
 import { UserRepository } from 'src/repositories/user.repository';
 import { toPaginationInfo } from 'src/utils';
-import { UserStatus } from 'src/enums';
+import { checkSession } from 'src/utils/session';
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
@@ -23,33 +22,21 @@ export class AuthMiddleware implements NestMiddleware {
       this.logger.log('request query details', req.query);
     }
     if (token) {
-      let payload: UserJwtDetails;
-      try {
-        payload = await this.jwtService.verifyAsync<UserJwtDetails>(token);
-      } catch {
+      const session = await checkSession(
+        this.jwtService,
+        this.userRepository,
+        token,
+      );
+      if (session.status === 'unauthorized') {
         return res.status(401).send({ message: 'Unauthorized' });
       }
-      // A sign-in still waiting for its code is not a session.
-      if (!payload?.id || payload.pending) {
-        return res.status(401).send({ message: 'Unauthorized' });
+      if (session.status === 'suspended') {
+        return res
+          .status(403)
+          .send({ message: 'This account is suspended. Contact support.' });
       }
-      try {
-        const user = await this.userRepository.getByIdAsync(payload.id);
-        // `authenticated` is missing on older users: only false is refused.
-        if (
-          !user ||
-          user.tokenId !== payload.tokenId ||
-          user.authenticated === false
-        ) {
-          return res.status(401).send({ message: 'Unauthorized' });
-        }
-        if (user.status === UserStatus.Inactive) {
-          return res
-            .status(403)
-            .send({ message: 'This account is suspended. Contact support.' });
-        }
-      } catch (error) {
-        this.logger.error('Error in AuthMiddleware', error?.message);
+      if (session.status === 'unavailable') {
+        this.logger.error('Error in AuthMiddleware', session.error?.message);
         return res
           .status(503)
           .send({ message: 'Service unavailable. Try again shortly.' });

@@ -5,4 +5,6 @@ export class HttpRequestDto {
   data?: object;
   params?: object;
   token?: string;
+  /// Milliseconds to wait for an answer; no limit when left out.
+  timeout?: number;
 }

@@ -14,7 +14,24 @@ interface SmsProviderResponse {
   success?: boolean;
   status?: number;
   message?: string;
+  data?: { reference?: string; status?: string }[];
 }
+
+const SMS_TIMEOUT_MS = 10_000;
+
+/// Recipient statuses that mean LetsFish took the message (as LiveArch).
+/// Anything else is a failure, even when the request itself succeeded.
+const SMS_TAKEN = new Set([
+  'success',
+  'successful',
+  'sent',
+  'submitted',
+  'accepted',
+  'queued',
+  'pending',
+  'delivered',
+  'ok',
+]);
 
 @Injectable()
 export class NotificationsActor extends BaseActor {
@@ -67,7 +84,7 @@ export class NotificationsActor extends BaseActor {
     },
   );
 
-  /// Sends an SMS through LetsFish, as Pulse does. Used for admin sign-in
+  /// Sends an SMS through LetsFish, as LiveArch and Pulse do. Used for admin sign-in
   /// codes; app users' codes still go by email (smsNotificationActor).
   sendSmsNotification = spawnStateless(
     this.system,
@@ -78,14 +95,24 @@ export class NotificationsActor extends BaseActor {
           method: 'post',
           url: `${smsApi}/v1/sms`,
           token,
+          timeout: SMS_TIMEOUT_MS,
           data: {
             message: msg.message,
-            recipients: msg.recipients,
+            recipients: msg.recipients.map((r) => r.replace(/\D+/g, '')),
             sender_id: senderId,
           },
         });
         if (res?.success === false) {
           this.logger.error('SMS provider rejected the message', res);
+          return;
+        }
+        const failed = res?.data?.find(
+          (r) => r.status && !SMS_TAKEN.has(r.status.trim().toLowerCase()),
+        );
+        if (failed) {
+          this.logger.error(
+            `SMS not sent: status ${failed.status}, reference ${failed.reference ?? 'none'}`,
+          );
           return;
         }
         this.logger.log('SMS sent');

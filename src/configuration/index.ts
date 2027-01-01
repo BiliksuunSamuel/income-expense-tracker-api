@@ -6,9 +6,6 @@ export default () => ({
   port: parseInt(process.env.PORT, 0) || parseInt(process.env.Port, 0),
   dbConnectionString: process.env.DbConnectionString,
   jwtScret: process.env.JwtSecret,
-  senderId: process.env.SenderId,
-  smsApi: process.env.SmsApi,
-  smsKey: process.env.SmsKey,
   apiKey: process.env.ApiKey,
   apiSecret: process.env.ApiSecret,
   cloudName: process.env.CloudName,
@@ -18,12 +15,12 @@ export default () => ({
   firebaseProjectId: process.env.FirebaseProjectId,
   firebasePrivateKey: process.env.FirebasePrivateKey?.replace(/\\n/g, '\n'),
   firebaseClientEmail: process.env.FirebaseClientEmail,
-  /// LetsFish, as Pulse: texts admin sign-in codes.
+  /// LetsFish, as LiveArch and Pulse: texts admin sign-in codes.
   sms: {
     appId: process.env.LetsFishAppId,
     appSecret: process.env.LetsFishAppSecret,
     senderId: process.env.LetsFishSenderId,
-    smsApi: process.env.LetsFishSmsApi,
+    smsApi: process.env.LetsFishSmsApi?.replace(/\/+$/, ''),
     token: process.env.LetsFishToken,
   },
   admin: {

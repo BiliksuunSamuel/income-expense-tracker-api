@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -38,7 +39,7 @@ export class AdminAuditService {
         summary,
       });
     } catch (error) {
-      this.logger.error('Could not write the audit entry', { action }, error);
+      this.logger.error('Could not write the audit entry', { action }, errorSummary(error));
     }
   }
 
@@ -50,7 +51,7 @@ export class AdminAuditService {
       const filter = targetId ? { targetId } : {};
       return CommonResponses.OkResponse(await paged(this.auditModel, filter, page));
     } catch (error) {
-      this.logger.error('Error listing the audit log', error);
+      this.logger.error('Error listing the audit log', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

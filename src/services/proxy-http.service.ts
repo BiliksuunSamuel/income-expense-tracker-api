@@ -1,6 +1,7 @@
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpRequestDto } from 'src/dtos/common/http.request.dto';
+import { errorSummary } from 'src/utils/log';
 
 @Injectable()
 export class ProxyHttpService {
@@ -23,12 +24,14 @@ export class ProxyHttpService {
         data: request.data,
         timeout: request.timeout,
       });
-      this.logger.debug('response from http request', res.data);
+      this.logger.debug(
+        `HTTP ${res.status} from ${request.method} ${request.url}`,
+      );
       return res.data as T;
     } catch (error) {
       this.logger.error(
         `an error occurred while making http request ${request.method} ${request.url}`,
-        error?.response?.data ?? error?.message,
+        errorSummary(error),
       );
       throw error;
     }

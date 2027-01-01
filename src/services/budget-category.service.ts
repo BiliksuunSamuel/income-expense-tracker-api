@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
@@ -21,8 +22,7 @@ export class BudgetCategoryService {
     try {
       this.logger.debug(
         'request to create budget cateogry for user\n',
-        request,
-        user,
+        user?.id,
       );
       const isValid =
         await this.budgetCategoryRepository.validateCategoryForUser(
@@ -42,9 +42,8 @@ export class BudgetCategoryService {
     } catch (error) {
       this.logger.error(
         'an error occurred while creating budget category for user\n',
-        user,
-        request,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<BudgetCategory>(
         'An error occurred while creating budget category for user',
@@ -63,8 +62,8 @@ export class BudgetCategoryService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting all budget categories for user\n',
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<BudgetCategory[]>(
         'An error occurred while getting all budget categories for user',

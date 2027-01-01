@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { spawnStateless } from 'nact';
 import { BaseActor } from './base.actor';
@@ -53,16 +54,14 @@ export class NotificationsActor extends BaseActor {
       try {
         this.logger.debug(
           'received message to send fcm notification',
-          msg,
           ctx.name,
         );
         await this.firebaseService.sendNotification(msg);
       } catch (error) {
         this.logger.error(
           'an error occurred while sending fcm notification',
-          msg,
           ctx.name,
-          error,
+          errorSummary(error),
         );
       }
     },
@@ -103,21 +102,19 @@ export class NotificationsActor extends BaseActor {
           },
         });
         if (res?.success === false) {
-          this.logger.error('SMS provider rejected the message', res);
+          this.logger.error(`SMS provider rejected the message: ${res.status}`);
           return;
         }
         const failed = res?.data?.find(
           (r) => r.status && !SMS_TAKEN.has(r.status.trim().toLowerCase()),
         );
         if (failed) {
-          this.logger.error(
-            `SMS not sent: status ${failed.status}, reference ${failed.reference ?? 'none'}`,
-          );
+          this.logger.error(`SMS not sent: status ${failed.status}`);
           return;
         }
         this.logger.log('SMS sent');
       } catch (error) {
-        this.logger.error('Error sending SMS', error?.message ?? error);
+        this.logger.error('Error sending SMS', errorSummary(error));
       }
     },
   );

@@ -12,6 +12,7 @@ import { Test } from '@nestjs/testing';
 import { createHmac } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import request from 'supertest';
+import { expectStatus, listen } from './support/http';
 import { configureApp } from 'src/app.setup';
 import { PaystackWebhookController } from 'src/controllers/paystack-webhook.controller';
 import { UserRepository } from 'src/repositories/user.repository';
@@ -85,7 +86,7 @@ async function start(env: Partial<Record<(typeof ENV)[number], string>> = {}) {
   }).compile();
   app = ref.createNestApplication();
   configureApp(app);
-  await app.init();
+  await listen(app);
   return request(app.getHttpServer());
 }
 
@@ -117,7 +118,7 @@ describe('CORS', () => {
       const http = await start({ NODE_ENV: env });
       for (const origin of [CONSOLE, SITE]) {
         const pre = await preflight(http, origin);
-        expect(pre.status).toBe(204);
+        expectStatus(pre, 204);
         expect(pre.headers[allowOrigin]).toBe(origin);
         expect(pre.headers['access-control-allow-headers']).toContain(
           'authorization',
@@ -141,7 +142,7 @@ describe('CORS', () => {
       await preflight(http, origin),
       await http.get('/').set('Origin', origin),
     ]) {
-      expect(res.status).toBeLessThan(500);
+      expectStatus(res, (status) => status < 500);
       const cors = Object.keys(res.headers).filter((h) =>
         h.startsWith('access-control-'),
       );
@@ -173,7 +174,7 @@ describe('CORS', () => {
 
   it('lets a request with no Origin through', async () => {
     const http = await start({ NODE_ENV: 'production' });
-    expect((await webhook(http)).status).toBe(200);
+    expectStatus(await webhook(http), 200);
   });
 });
 
@@ -181,19 +182,21 @@ describe('API docs', () => {
   it('are not there in production', async () => {
     const http = await start({ NODE_ENV: 'production' });
     const root = await http.get('/');
-    expect(root.status).toBe(200);
+    expectStatus(root, 200);
     expect(root.body).toEqual({ status: 'ok' });
     for (const path of ['/-json', '/-yaml', '/swagger-ui-init.js']) {
       const res = await http.get(path);
-      expect(res.status).not.toBe(200);
+      expectStatus(res, (status) => status !== 200);
       expect(res.text).not.toMatch(/openapi|swagger/i);
     }
   });
 
   it('are there outside production', async () => {
     const http = await start({ NODE_ENV: 'development' });
-    expect((await http.get('/')).text).toContain('swagger');
-    expect((await http.get('/-json')).body.openapi).toBeDefined();
+    expect(expectStatus(await http.get('/'), 200).text).toContain('swagger');
+    expect(
+      expectStatus(await http.get('/-json'), 200).body.openapi,
+    ).toBeDefined();
   });
 });
 
@@ -205,43 +208,44 @@ describe('edge key', () => {
       const req = http.post(WEBHOOK).set('Content-Type', 'application/json');
       if (key) req.set('X-Edge-Key', key);
       const res = await req.send('{ not json');
-      expect(res.status).toBe(403);
+      expectStatus(res, 403);
       expect(res.body).toEqual({ message: 'Forbidden' });
 
       const pre = await preflight(http, SITE);
-      expect(pre.status).toBe(403);
+      expectStatus(pre, 403);
     }
-    expect((await http.get('/api/invoices/update-status')).status).toBe(403);
+    expectStatus(await http.get('/api/invoices/update-status'), 403);
     expect(confirm).not.toHaveBeenCalled();
   });
 
   it('lets the right key through, and GET / without one', async () => {
     const http = await start({ NODE_ENV: 'production', EdgeKey: KEY });
-    expect((await webhook(http).set('X-Edge-Key', KEY)).status).toBe(200);
+    expectStatus(await webhook(http).set('X-Edge-Key', KEY), 200);
     expect(confirm).toHaveBeenCalledWith('r1');
-    expect((await http.get('/')).body).toEqual({ status: 'ok' });
+    expect(expectStatus(await http.get('/'), 200).body).toEqual({
+      status: 'ok',
+    });
   });
 
   it('checks nothing when unset, and says so once in production', async () => {
     const http = await start({ NODE_ENV: 'production' });
-    expect((await webhook(http)).status).toBe(200);
+    expectStatus(await webhook(http), 200);
     expect(confirm).toHaveBeenCalledWith('r1');
     expect(logged.filter((l) => l.includes('EdgeKey'))).toHaveLength(1);
   });
 
   it('is not logged', async () => {
     const http = await start({ NODE_ENV: 'production', EdgeKey: KEY });
-    // An error the global filter logs, headers and all (no middleware here).
+    // An error the global filter logs (no middleware here).
     const res = await http.get('/api/admin/nowhere').set('X-Edge-Key', KEY);
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expectStatus(res, (status) => status >= 400);
     await http.get('/api/admin/nowhere').set('X-Edge-Key', 'a-wrong-guess');
-    expect(logged.join('\n')).toContain('HTTP Exception');
+    expect(logged.join('\n')).toContain('GET /api/admin/nowhere 404');
     expect(logged.join('\n')).not.toContain(KEY);
   });
 
   it('is asked of Socket.IO too', async () => {
     await start({ EdgeKey: KEY });
-    await app.listen(0, '127.0.0.1');
     const { port } = app.getHttpServer().address();
     const status = (path: string, headers: Record<string, string>) =>
       new Promise<number>((resolve, reject) => {

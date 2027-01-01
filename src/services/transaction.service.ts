@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { CategoryKind } from 'src/enums';
 import { exportTransactionsToCsv } from 'src/utils/export-csv';
 import { transactionQuery } from 'src/utils/transaction-query';
@@ -67,9 +68,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting transactions for export to pdf\n',
-        user,
-        filter,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Transaction[]>(
         'An error occurred while getting transactions for export to pdf',
@@ -102,7 +102,7 @@ export class TransactionService {
       this.logger.error(
         'an error occurred while getting transactions for budget\n',
         budgetId,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Transaction[]>(
         'An error occurred while getting transactions for budget',
@@ -125,8 +125,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting grouped transactions\n',
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<GroupedTransactionDto>(
         'An error occurred while getting grouped transactions',
@@ -142,7 +142,7 @@ export class TransactionService {
     try {
       this.logger.debug(
         'received request to get transaction for chart\n',
-        user,
+        user?.id,
       );
       const transactions =
         await this.transactionRepository.getTransactionForChart(user, period);
@@ -154,8 +154,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting transaction for chart\n',
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting transaction for chart',
@@ -171,7 +171,7 @@ export class TransactionService {
     try {
       this.logger.debug(
         'received request to get transaction revenue summary\n',
-        user,
+        user?.id,
       );
       const transactions =
         await this.transactionRepository.getTransactionRevenueSummary(
@@ -186,8 +186,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting transaction revenue summary\n',
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting transaction revenue summary',
@@ -219,7 +219,7 @@ export class TransactionService {
       this.logger.error(
         'an error occurred while getting transaction by id\n',
         id,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting transaction by id',
@@ -240,7 +240,7 @@ export class TransactionService {
 
       this.logger.debug(
         'received request to get transactions\n',
-        user,
+        user?.id,
         transactions.totalCount,
       );
 
@@ -251,9 +251,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting transactions\n',
-        user,
-        filter,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting transactions',
@@ -294,7 +293,7 @@ export class TransactionService {
       this.logger.error(
         'an error occurred while deleting transaction\n',
         id,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Transaction>(
         'An error occurred while removing transaction',
@@ -391,9 +390,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while updating transaction',
-        user,
-        request,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while updating transaction',
@@ -407,7 +405,7 @@ export class TransactionService {
     user: UserJwtDetails,
   ): Promise<ApiResponseDto<boolean>> {
     try {
-      this.logger.debug('received request to creat transaction\n', user);
+      this.logger.debug('received request to creat transaction\n', user?.id);
 
       const { id: clientId, date, ...fields } = request;
 
@@ -483,9 +481,8 @@ export class TransactionService {
     } catch (error) {
       this.logger.error(
         'an error occurred while creating transaction\n',
-        user,
-        request,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while creating transaction',
@@ -514,7 +511,7 @@ export class TransactionService {
           : await ExportTransactionToExcel(transactions, accountName);
       return CommonResponses.OkResponse(res);
     } catch (error) {
-      this.logger.error('could not export transactions', filter, error);
+      this.logger.error('could not export transactions', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse<FileContentResponse>(
         'An error occurred while exporting your transactions',
       );

@@ -18,6 +18,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { spawnStateless, start } from 'nact';
 import request from 'supertest';
+import { expectStatus, listen } from './support/http';
 import { NotificationsActor } from 'src/actors/notification.actor';
 import { AuthController } from 'src/controllers/auth.controller';
 import { HttpExceptionFilter } from 'src/middleware/http.exception.filter';
@@ -100,6 +101,9 @@ function userModel(rows: any[]) {
   return store;
 }
 
+/// Under Jest's 5 second limit, so the failure says what was missing.
+const EMAIL_WAIT_MS = 3000;
+
 async function setup(over: Record<string, unknown> = {}) {
   const users = userModel([
     {
@@ -175,16 +179,25 @@ async function setup(over: Record<string, unknown> = {}) {
   app = ref.createNestApplication();
   app.useGlobalPipes(new ValidationPipe());
   app.useGlobalFilters(new HttpExceptionFilter());
-  await app.init();
+  await listen(app);
 
   const http = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
-  /// The code in the latest email, once the actor has sent it.
+  /// The code in the next email not yet read, waiting for the actor to send
+  /// it. Read every email a test sends, in order, or a later call gets an
+  /// older one.
+  let read = 0;
   const code = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    return /^(\d{6}) is your IE Tracker code\./.exec(
-      mails[mails.length - 1],
-    )[1];
+    const giveUp = Date.now() + EMAIL_WAIT_MS;
+    while (mails.length <= read) {
+      if (Date.now() > giveUp) {
+        throw new Error(
+          `No new email after ${EMAIL_WAIT_MS} ms (${mails.length} sent, all read)`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    return /^(\d{6}) is your IE Tracker code\./.exec(mails[read++])[1];
   };
   const api = {
     login: () =>
@@ -243,7 +256,7 @@ describe('pending tokens', () => {
   it('login gives a token that only verifies or resends', async () => {
     const { api, jwt } = await setup();
     const res = await api.login();
-    expect(res.status).toBe(200);
+    expectStatus(res, 200);
     // The app goes to its code screen on this.
     expect(res.body.data.user.authenticated).toBe(false);
     expect(res.body.data.user.tokenId).toBeNull();
@@ -252,17 +265,17 @@ describe('pending tokens', () => {
     expect(claims.pending).toBe('login');
     expect(claims.exp - claims.iat).toBe(30 * 60);
 
-    expect((await api.profile(token)).status).toBe(401);
-    expect((await api.reset(token)).status).toBe(401);
+    expectStatus(await api.profile(token), 401);
+    expectStatus(await api.reset(token), 401);
     // Refused by the guard too, where no middleware looks.
-    expect((await api.probe(token)).status).toBe(401);
+    expectStatus(await api.probe(token), 401);
   });
 
   it('a session token is refused by otp-verify and otp-resend', async () => {
     const { api, session } = await setup();
-    expect((await api.probe(session())).status).toBe(200);
-    expect((await api.verify(session(), '123456')).status).toBe(401);
-    expect((await api.resend(session())).status).toBe(401);
+    expectStatus(await api.probe(session()), 200);
+    expectStatus(await api.verify(session(), '123456'), 401);
+    expectStatus(await api.resend(session()), 401);
   });
 
   it('register gives a signup token, and resend keeps the purpose', async () => {
@@ -273,7 +286,7 @@ describe('pending tokens', () => {
       firstName: 'Kofi',
       lastName: 'Boateng',
     });
-    expect(res.status).toBe(201);
+    expectStatus(res, 201);
     expect(res.body.data.user.authenticated).toBe(false);
     expect((jwt.decode(res.body.data.token) as any).pending).toBe('signup');
     const created = users.rows[1];
@@ -282,24 +295,24 @@ describe('pending tokens', () => {
 
     created.lastOtpSentAt = null;
     const again = await api.resend(res.body.data.token);
-    expect(again.status).toBe(200);
+    expectStatus(again, 200);
     expect((jwt.decode(again.body.data.token) as any).pending).toBe('signup');
     const done = await api.verify(again.body.data.token, await code());
-    expect(done.status).toBe(200);
+    expectStatus(done, 200);
     expect(done.body.data.user.authenticated).toBe(true);
-    expect((await api.profile(done.body.data.token)).status).toBe(200);
+    expectStatus(await api.profile(done.body.data.token), 200);
   });
 
   it('asking for a code leaves an existing session working', async () => {
     const { api, session, row } = await setup();
     const token = session();
     const login = await api.login();
-    expect((await api.profile(token)).status).toBe(200);
+    expectStatus(await api.profile(token), 200);
     row.lastOtpSentAt = null;
-    expect((await api.resend(login.body.data.token)).status).toBe(200);
+    expectStatus(await api.resend(login.body.data.token), 200);
     row.lastOtpSentAt = null;
-    expect((await api.forgot()).status).toBe(200);
-    expect((await api.profile(token)).status).toBe(200);
+    expectStatus(await api.forgot(), 200);
+    expectStatus(await api.profile(token), 200);
     expect(row).toMatchObject({ tokenId: 't1', authenticated: true });
   });
 
@@ -309,10 +322,10 @@ describe('pending tokens', () => {
     const res = await http()
       .post('/api/authentication/login')
       .send({ email, password: PASSWORD });
-    expect(res.status).toBe(200);
+    expectStatus(res, 200);
     expect(res.body.data.user.authenticated).toBe(true);
     expect((jwt.decode(res.body.data.token) as any).pending).toBeUndefined();
-    expect((await api.profile(res.body.data.token)).status).toBe(200);
+    expectStatus(await api.profile(res.body.data.token), 200);
     expect(mails).toHaveLength(0);
   });
 });
@@ -324,36 +337,36 @@ describe('forgot password', () => {
     });
     const oldSession = session();
     const asked = await api.forgot();
-    expect(asked.status).toBe(200);
+    expectStatus(asked, 200);
     expect(asked.body.data.user).toMatchObject({
       authenticated: false,
       resetPassword: true,
     });
     expect(row.verificationCode).toBeUndefined();
     const pending = asked.body.data.token;
-    expect((await api.reset(pending)).status).toBe(401);
+    expectStatus(await api.reset(pending), 401);
 
     const verified = await api.verify(pending, await code());
-    expect(verified.status).toBe(200);
+    expectStatus(verified, 200);
     expect(verified.body.data.user).toMatchObject({
       authenticated: true,
       resetPassword: true,
     });
-    expect((await api.probe(verified.body.data.token)).status).toBe(200);
-    expect((await api.profile(oldSession)).status).toBe(401);
+    expectStatus(await api.probe(verified.body.data.token), 200);
+    expectStatus(await api.profile(oldSession), 401);
 
     const done = await api.reset(verified.body.data.token);
-    expect(done.status).toBe(200);
+    expectStatus(done, 200);
     expect(done.body.data.user.resetPassword).toBe(false);
-    expect((await api.profile(verified.body.data.token)).status).toBe(401);
-    expect((await api.profile(done.body.data.token)).status).toBe(200);
+    expectStatus(await api.profile(verified.body.data.token), 401);
+    expectStatus(await api.profile(done.body.data.token), 200);
     // The window closed with the reset.
-    expect((await api.reset(done.body.data.token)).status).toBe(403);
+    expectStatus(await api.reset(done.body.data.token), 403);
   });
 
   it('answers whatever token comes with it', async () => {
     const { api, http, row, session } = await setup();
-    const pending = (await api.login()).body.data.token;
+    const pending = expectStatus(await api.login(), 200).body.data.token;
     const old = session('replaced');
     for (const header of [
       `Bearer ${pending}`,
@@ -366,10 +379,10 @@ describe('forgot password', () => {
         .patch('/api/authentication/forgot-password')
         .send({ email: EMAIL });
       const res = await (header ? req.set('Authorization', header) : req);
-      expect(res.status).toBe(200);
+      expectStatus(res, 200);
     }
     // reset-password is still covered.
-    expect((await api.reset(old)).status).toBe(401);
+    expectStatus(await api.reset(old), 401);
   });
 
   it('says nothing about the account, in the reply or its token', async () => {
@@ -385,7 +398,7 @@ describe('forgot password', () => {
     row.resetCodeLastSentAt = null;
     const second = await api.resend(first.body.data.token);
     for (const res of [first, second]) {
-      expect(res.status).toBe(200);
+      expectStatus(res, 200);
       expect(res.body.data.user).toEqual({
         email: EMAIL,
         isLoggedIn: false,
@@ -409,19 +422,19 @@ describe('forgot password', () => {
 
   it('clears both codes when the password is reset', async () => {
     const { api, code, row } = await setup();
-    const login = (await api.login()).body.data.token;
+    const login = expectStatus(await api.login(), 200).body.data.token;
     const loginCode = await code();
-    const reset = (await api.forgot()).body.data.token;
+    const reset = expectStatus(await api.forgot(), 200).body.data.token;
     const verified = await api.verify(reset, await code());
-    expect((await api.reset(verified.body.data.token)).status).toBe(200);
+    expectStatus(await api.reset(verified.body.data.token), 200);
     expect(row.verificationCodeHash).toBeNull();
     expect(row.resetCodeHash).toBeNull();
-    expect((await api.verify(login, loginCode)).status).toBe(401);
+    expectStatus(await api.verify(login, loginCode), 401);
   });
 
   it('refuses a reset without a verified code', async () => {
     const { api, session, row } = await setup();
-    expect((await api.reset(session())).status).toBe(403);
+    expectStatus(await api.reset(session()), 403);
     expect(row.password).toBe(passwordHash);
   });
 
@@ -522,25 +535,26 @@ describe('codes', () => {
     const { api, row, mails, code } = await setup();
     const first = await api.login();
     const token = first.body.data.token;
+    await code();
     for (const res of [await api.resend(token), await api.login()]) {
-      expect(res.status).toBe(429);
+      expectStatus(res, 429);
       expect(res.body.message).toMatch(
         /^Wait \d+s before asking for another code\.$/,
       );
     }
     for (let i = 0; i < 4; i++) {
       row.lastOtpSentAt = new Date(Date.now() - MINUTE);
-      expect((await api.resend(token)).status).toBe(200);
+      expectStatus(await api.resend(token), 200);
+      await code();
     }
     row.lastOtpSentAt = new Date(Date.now() - MINUTE);
     const sixth = await api.resend(token);
-    expect(sixth.status).toBe(429);
+    expectStatus(sixth, 429);
     expect(sixth.body.message).toBe('Too many codes. Try again in an hour.');
-    await code();
     expect(mails).toHaveLength(5);
 
     row.otpWindowStartedAt = new Date(Date.now() - 61 * MINUTE);
-    expect((await api.resend(token)).status).toBe(200);
+    expectStatus(await api.resend(token), 200);
   });
 
   it('is sent once when asked for in parallel', async () => {
@@ -560,30 +574,31 @@ describe('reset codes and sign-in codes', () => {
     const { api, row, code } = await setup();
     for (let i = 0; i < 5; i++) {
       row.resetCodeLastSentAt = null;
-      expect((await api.forgot()).status).toBe(200);
+      expectStatus(await api.forgot(), 200);
+      await code();
     }
     row.resetCodeLastSentAt = null;
-    expect((await api.forgot()).status).toBe(429);
+    expectStatus(await api.forgot(), 429);
 
     const login = await api.login();
-    expect(login.status).toBe(200);
+    expectStatus(login, 200);
     const done = await api.verify(login.body.data.token, await code());
-    expect(done.status).toBe(200);
+    expectStatus(done, 200);
   });
 
   it('asking for a reset code leaves a login code valid', async () => {
     const { api, code } = await setup();
-    const login = (await api.login()).body.data.token;
+    const login = expectStatus(await api.login(), 200).body.data.token;
     const loginCode = await code();
-    expect((await api.forgot()).status).toBe(200);
-    expect((await api.verify(login, loginCode)).status).toBe(200);
+    expectStatus(await api.forgot(), 200);
+    expectStatus(await api.verify(login, loginCode), 200);
   });
 
   it('each counts its own wrong guesses', async () => {
     const { api, code, row } = await setup();
-    const login = (await api.login()).body.data.token;
+    const login = expectStatus(await api.login(), 200).body.data.token;
     const loginCode = await code();
-    const reset = (await api.forgot()).body.data.token;
+    const reset = expectStatus(await api.forgot(), 200).body.data.token;
     const resetCode = await code();
 
     for (let i = 0; i < 5; i++) await api.verify(reset, wrong(resetCode));
@@ -591,24 +606,24 @@ describe('reset codes and sign-in codes', () => {
     expect(row.otpAttempts).toBe(0);
 
     for (let i = 0; i < 4; i++) await api.verify(login, wrong(loginCode));
-    expect((await api.verify(login, loginCode)).status).toBe(200);
+    expectStatus(await api.verify(login, loginCode), 200);
   });
 });
 
 describe('tokens already issued', () => {
   it('refuses one for a user who never entered a code', async () => {
     const { api, session } = await setup({ authenticated: false });
-    expect((await api.profile(session())).status).toBe(401);
+    expectStatus(await api.profile(session()), 401);
   });
 
   it('allows one for an older user with no `authenticated`', async () => {
     const { api, session } = await setup({ authenticated: undefined });
-    expect((await api.profile(session())).status).toBe(200);
+    expectStatus(await api.profile(session()), 200);
   });
 
   it('refuses an invalid one with 401', async () => {
     const { api } = await setup();
-    expect((await api.profile('not-a-token')).status).toBe(401);
+    expectStatus(await api.profile('not-a-token'), 401);
   });
 
   it('answers 503 when AuthMiddleware cannot reach the database', async () => {
@@ -618,7 +633,7 @@ describe('tokens already issued', () => {
       .mockRejectedValue(new Error('database down'));
     const res = await api.profile(session());
     expect(spy).toHaveBeenCalled();
-    expect(res.status).toBe(503);
+    expectStatus(res, 503);
     expect(res.body.data).toBeUndefined();
   });
 
@@ -628,7 +643,7 @@ describe('tokens already issued', () => {
     users.findOne = () => {
       throw new Error('database down');
     };
-    expect((await api.profile(token)).status).toBe(503);
+    expectStatus(await api.profile(token), 503);
   });
 });
 
@@ -648,7 +663,7 @@ describe('secrets', () => {
     const token = asked.body.data.token;
     codes.push(await code());
     row.resetCodeLastSentAt = null;
-    expect(keep(await api.resend(token)).status).toBe(200);
+    expectStatus(keep(await api.resend(token)), 200);
     codes.push(await code());
     const current = codes[codes.length - 1];
     keep(await api.verify(token, wrong(current)));
@@ -664,7 +679,7 @@ describe('secrets', () => {
       return new Response('{"message":"mail refused"}', { status: 422 });
     });
     row.resetCodeLastSentAt = null;
-    expect(keep(await api.forgot()).status).toBe(200);
+    expectStatus(keep(await api.forgot()), 200);
     codes.push(await code());
 
     const text = JSON.stringify(responses);
@@ -675,7 +690,8 @@ describe('secrets', () => {
           .join(' '),
       )
       .join('\n');
-    expect(logs).toContain('mail refused');
+    expect(logs).toContain('HTTP 422');
+    expect(logs).not.toContain('mail refused');
     for (const secret of codes) {
       expect(text).not.toContain(secret);
       expect(logs).not.toContain(secret);

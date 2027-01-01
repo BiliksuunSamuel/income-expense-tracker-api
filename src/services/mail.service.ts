@@ -53,10 +53,10 @@ export class MailService {
         'Idempotency-Key': randomUUID(),
       };
 
-      let attempt = await this.attempt(body, headers, request);
+      let attempt = await this.attempt(body, headers);
       if (attempt.sent === false && attempt.retry) {
         await new Promise((done) => setTimeout(done, RESEND_RETRY_AFTER_MS));
-        attempt = await this.attempt(body, headers, request);
+        attempt = await this.attempt(body, headers);
       }
       if (attempt.sent === false) {
         this.logger.error(`email not sent: ${where}: ${attempt.reason}`);
@@ -72,7 +72,6 @@ export class MailService {
   private async attempt(
     body: string,
     headers: Record<string, string>,
-    request: EmailRequest,
   ): Promise<Attempt> {
     try {
       const res = await fetch(RESEND_URL, {
@@ -82,10 +81,11 @@ export class MailService {
         signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
       });
       if (res.ok) return { sent: true };
-      const said = await res.text().catch(() => '');
+      // Its reply could repeat the request: only the status and the kind.
+      const kind = errorName(await res.text().catch(() => ''));
       return {
         sent: false,
-        reason: `HTTP ${res.status} ${this.safeReason(said, request)}`.trim(),
+        reason: `HTTP ${res.status} ${kind}`.trim(),
         retry: res.status === 429 || res.status >= 500,
       };
     } catch (error) {
@@ -97,34 +97,17 @@ export class MailService {
       return { sent: false, reason, retry: false };
     }
   }
+}
 
-  /// Resend's `name` and `message`, without anything secret they may repeat.
-  private safeReason(body: string, request: EmailRequest): string {
-    let said = '';
-    try {
-      const { name, message } = JSON.parse(body);
-      said = [name, message]
-        .filter((part) => typeof part === 'string' && part)
-        .join(': ');
-    } catch {
-      // Not JSON (a gateway's error page): the status says enough.
-    }
-    for (const secret of [
-      this.settings.apiKey,
-      request.text,
-      request.html,
-      request.to,
-    ]) {
-      if (secret) said = said.split(secret).join('[hidden]');
-    }
-    return (
-      said
-        .replace(/[^\s<>"'()]+@[^\s<>"'()]+/g, '[address]')
-        // A code, even quoted on its own.
-        .replace(/\d{4,}/g, '[number]')
-        .replace(/\s+/g, ' ')
-        .slice(0, 160)
-    );
+/// Resend's `name` for the failure, such as `validation_error`; empty if it
+/// holds anything else.
+function errorName(body: string): string {
+  try {
+    const { name } = JSON.parse(body);
+    return typeof name === 'string' && /^[a-z_]{1,40}$/.test(name) ? name : '';
+  } catch {
+    // Not JSON (a gateway's error page): the status says enough.
+    return '';
   }
 }
 

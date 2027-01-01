@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -197,7 +198,7 @@ export class InvoiceService {
         'Finish paying on Paystack',
       );
     } catch (error) {
-      this.logger.error('Error paying invoice', { id }, error);
+      this.logger.error('Error paying invoice', { id }, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'Error paying invoice',
       );
@@ -218,7 +219,7 @@ export class InvoiceService {
         InvoiceService.message(result),
       );
     } catch (error) {
-      this.logger.error('Error confirming invoice', { id }, error);
+      this.logger.error('Error confirming invoice', { id }, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -262,7 +263,7 @@ export class InvoiceService {
         .lean();
       for (const invoice of open) await this.check(invoice);
     } catch (error) {
-      this.logger.error('Error re-checking open payments', error);
+      this.logger.error('Error re-checking open payments', errorSummary(error));
     }
   }
 
@@ -274,7 +275,7 @@ export class InvoiceService {
     try {
       invoice = await this.confirmReference(reference);
     } catch (error) {
-      this.logger.error('Error handling payment callback', { reference }, error);
+      this.logger.error('Error handling payment callback', { reference }, errorSummary(error));
     }
     const paid = invoice?.status === PaymentStatus.Completed;
     const failed = invoice?.status === PaymentStatus.Failed;
@@ -446,7 +447,7 @@ export class InvoiceService {
         'Invoices fetched successfully',
       );
     } catch (error) {
-      this.logger.error('Error fetching client invoices', error);
+      this.logger.error('Error fetching client invoices', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'Error fetching client invoices',
       );
@@ -467,7 +468,7 @@ export class InvoiceService {
         'Invoice fetched successfully',
       );
     } catch (error) {
-      this.logger.error('Error fetching invoice by id', { id }, error);
+      this.logger.error('Error fetching invoice by id', { id }, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'Error fetching invoice by id',
       );
@@ -508,7 +509,7 @@ export class InvoiceService {
         'Invoices fetched successfully',
       );
     } catch (error) {
-      this.logger.error('Error filtering invoices', filter, error);
+      this.logger.error('Error filtering invoices', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'Error filtering invoices',
       );

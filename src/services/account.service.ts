@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import {
@@ -36,7 +37,7 @@ export class AccountService {
       ]);
       return CommonResponses.OkResponse(withBalances(accounts, totals, before));
     } catch (error) {
-      this.logger.error('could not get accounts', user.id, error);
+      this.logger.error('could not get accounts', user.id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting accounts',
       );
@@ -74,7 +75,11 @@ export class AccountService {
       await this.accountRepository.create(account);
       return CommonResponses.CreatedResponse(account, 'Account added');
     } catch (error) {
-      this.logger.error('could not create account', user.id, error);
+      this.logger.error(
+        'could not create account',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while adding the account',
       );
@@ -109,7 +114,7 @@ export class AccountService {
         'Account updated',
       );
     } catch (error) {
-      this.logger.error('could not update account', id, error);
+      this.logger.error('could not update account', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while updating the account',
       );
@@ -139,7 +144,7 @@ export class AccountService {
       const deleted = await this.accountRepository.delete(id, user.id);
       return CommonResponses.OkResponse(deleted, 'Account deleted');
     } catch (error) {
-      this.logger.error('could not delete account', id, error);
+      this.logger.error('could not delete account', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while deleting the account',
       );

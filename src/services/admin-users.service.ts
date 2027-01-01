@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -117,7 +118,7 @@ export class AdminUsersService {
         counts: { all, active: all - suspended, suspended },
       });
     } catch (error) {
-      this.logger.error('Error listing users', error);
+      this.logger.error('Error listing users', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -168,7 +169,7 @@ export class AdminUsersService {
         paidTotal: Math.round(paidTotal * 100) / 100,
       });
     } catch (error) {
-      this.logger.error('Error loading a user', { id }, error);
+      this.logger.error('Error loading a user', { id }, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

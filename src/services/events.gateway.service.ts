@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -60,7 +61,10 @@ export class EventGatewayService implements OnGatewayInit {
       typeof token === 'string' ? token : '',
     );
     if (session.status === 'unavailable') {
-      this.logger.error('could not check a socket', session.error?.message);
+      this.logger.error(
+        'could not check a socket',
+        errorSummary(session.error),
+      );
     }
     return session;
   }

@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { readdirSync } from 'fs';
 import { join } from 'path';
 import { Logger, Type } from '@nestjs/common';
@@ -36,7 +37,7 @@ export function loadSchemas(): { name: string; schema: any }[] {
       });
     }
   } catch (error) {
-    logger.error('Error loading schemas:', error);
+    logger.error('Error loading schemas:', errorSummary(error));
   }
   logger.debug(`Loaded ${schemas.length} schemas`);
   return schemas;

@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { FinancialReportFilter } from 'src/dtos/common/financial.report.filter';
@@ -18,25 +19,18 @@ export class ReportsService {
     filter: FinancialReportFilter,
   ): Promise<ApiResponseDto<FinancialReportResponse>> {
     try {
-      this.logger.debug(
-        'request to get financial report summary',
-        userId,
-        filter,
-      );
+      this.logger.debug('request to get financial report summary', userId);
       const response =
         await this.reportsRepository.getFinancialReportSummaryAsync(
           userId,
           filter,
         );
-      this.logger.debug(
-        'financial report summary retrieved successfully',
-        response,
-      );
+      this.logger.debug('financial report summary retrieved successfully');
       return CommonResponses.OkResponse(response);
     } catch (error) {
       this.logger.error(
         'an error occurred while getting financial report summary',
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<FinancialReportResponse>();
     }
@@ -56,7 +50,11 @@ export class ReportsService {
         await this.reportsRepository.monthlyTotals(userId, from, zone),
       );
     } catch (error) {
-      this.logger.error('could not get monthly totals', userId, error);
+      this.logger.error(
+        'could not get monthly totals',
+        userId,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse<
         MonthlyCategoryTotal[]
       >();

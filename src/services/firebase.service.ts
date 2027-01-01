@@ -25,10 +25,14 @@ export class FirebaseService {
 
   async sendNotification(message: FcmNotificationRequest) {
     try {
-      const response = await admin.messaging().send(message);
-      this.logger.debug('notification sent', message, response);
+      await admin.messaging().send(message);
+      this.logger.debug('notification sent');
     } catch (error) {
-      this.logger.error('an error occurred while sending notification', error);
+      // Firebase's reply: its code is enough.
+      this.logger.error(
+        'an error occurred while sending notification',
+        error?.code ?? 'unknown error',
+      );
     }
   }
 }

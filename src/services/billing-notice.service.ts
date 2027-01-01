@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { dispatch } from 'nact';
 import { NotificationsActor } from 'src/actors/notification.actor';
@@ -82,7 +83,7 @@ export class BillingNoticeService {
         });
       }
     } catch (error) {
-      this.logger.error('Error sending billing notice', { userId, title }, error);
+      this.logger.error('Error sending billing notice', { userId, title }, errorSummary(error));
     }
   }
 }

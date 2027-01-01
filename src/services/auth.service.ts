@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -92,7 +93,7 @@ export class AuthService {
     fcmToken: string,
   ): Promise<ApiResponseDto<boolean>> {
     try {
-      this.logger.debug('updating user fcm token\n', userId, fcmToken);
+      this.logger.debug('updating user fcm token\n', userId);
       const user = await this.userRepo.updateUserFcmTokenAsync(
         userId,
         fcmToken,
@@ -108,8 +109,7 @@ export class AuthService {
       this.logger.error(
         'an error occurred while updating user fcm token\n',
         userId,
-        fcmToken,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<boolean>(
         'An error occurred while updating user fcm token',
@@ -142,7 +142,10 @@ export class AuthService {
         'User profile retrieved successfully',
       );
     } catch (error) {
-      this.logger.error('an error occurred while getting user profile', error);
+      this.logger.error(
+        'an error occurred while getting user profile',
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse<AuthResponse>(
         'An error occurred while getting user profile',
       );
@@ -186,8 +189,7 @@ export class AuthService {
       this.logger.error(
         'an error occurred while updating user currency\n',
         userId,
-        request,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<AuthResponse>(
         'An error occurred while updating user currency',
@@ -252,7 +254,10 @@ export class AuthService {
         data: response,
       };
     } catch (error) {
-      this.logger.error('an error occurred resetting customer password', error);
+      this.logger.error(
+        'an error occurred resetting customer password',
+        errorSummary(error),
+      );
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -280,7 +285,10 @@ export class AuthService {
         data: await this.pendingResponse(user, 'reset', sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred while resetting password', error);
+      this.logger.error(
+        'an error occurred while resetting password',
+        errorSummary(error),
+      );
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -346,7 +354,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error(
         'an error occurred while authenticating account',
-        error?.message,
+        errorSummary(error),
       );
       return {
         message: 'Sorry,something went wrong',
@@ -405,7 +413,10 @@ export class AuthService {
         data: await this.pendingResponse(user, 'signup', sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred while registering user', error);
+      this.logger.error(
+        'an error occurred while registering user',
+        errorSummary(error),
+      );
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -532,7 +543,7 @@ export class AuthService {
     } catch (error) {
       this.logger.error(
         'an error occurred verifying customer authentication code',
-        error,
+        errorSummary(error),
       );
       return {
         message: 'Sorry,something went wrong',
@@ -567,7 +578,10 @@ export class AuthService {
         code: HttpStatus.OK,
       };
     } catch (error) {
-      this.logger.error('an error occurred while logging out', error);
+      this.logger.error(
+        'an error occurred while logging out',
+        errorSummary(error),
+      );
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -595,7 +609,10 @@ export class AuthService {
         data: await this.pendingResponse(user, data.pending, sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred while resending otp', error);
+      this.logger.error(
+        'an error occurred while resending otp',
+        errorSummary(error),
+      );
       return {
         message: 'Sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -646,7 +663,10 @@ export class AuthService {
         data: await this.pendingResponse(user, 'login', sent.expiresAt),
       };
     } catch (error) {
-      this.logger.error('an error occurred during user login', error);
+      this.logger.error(
+        'an error occurred during user login',
+        errorSummary(error),
+      );
       return {
         message: 'sorry,something went wrong',
         code: HttpStatus.INTERNAL_SERVER_ERROR,

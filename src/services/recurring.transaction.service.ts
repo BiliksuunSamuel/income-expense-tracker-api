@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
@@ -90,7 +91,7 @@ export class RecurringTransactionService {
     } catch (error) {
       this.logger.error(
         'failed to create recurring transaction',
-        error,
+        errorSummary(error),
         transaction?.id,
       );
     }
@@ -123,7 +124,11 @@ export class RecurringTransactionService {
         'Recurring transactions retrieved successfully',
       );
     } catch (error) {
-      this.logger.error('failed to get recurring transactions', error, userId);
+      this.logger.error(
+        'failed to get recurring transactions',
+        errorSummary(error),
+        userId,
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while retrieving recurring transactions',
       );
@@ -153,7 +158,11 @@ export class RecurringTransactionService {
       await this.repository.update(id, patch);
       return CommonResponses.OkResponse(true, 'Recurring transaction updated');
     } catch (error) {
-      this.logger.error('failed to update recurring transaction', error, id);
+      this.logger.error(
+        'failed to update recurring transaction',
+        errorSummary(error),
+        id,
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while updating the recurring transaction',
       );
@@ -177,7 +186,11 @@ export class RecurringTransactionService {
       });
       return CommonResponses.OkResponse(true, 'Recurring transaction closed');
     } catch (error) {
-      this.logger.error('failed to close recurring transaction', error, id);
+      this.logger.error(
+        'failed to close recurring transaction',
+        errorSummary(error),
+        id,
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while closing the recurring transaction',
       );
@@ -215,7 +228,10 @@ export class RecurringTransactionService {
         if (claimed) await this.generateTransaction(r, now);
       }
     } catch (error) {
-      this.logger.error('failed processing due recurring transactions', error);
+      this.logger.error(
+        'failed processing due recurring transactions',
+        errorSummary(error),
+      );
     }
   }
 
@@ -270,7 +286,11 @@ export class RecurringTransactionService {
         'Recorded',
       );
     } catch (error) {
-      this.logger.error('failed to pay recurring occurrence', error, id);
+      this.logger.error(
+        'failed to pay recurring occurrence',
+        errorSummary(error),
+        id,
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while recording it',
       );
@@ -390,7 +410,7 @@ export class RecurringTransactionService {
     } catch (error) {
       this.logger.error(
         'failed to send recurring transaction notification',
-        error,
+        errorSummary(error),
         r.id,
       );
     }

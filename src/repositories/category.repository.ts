@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -30,7 +31,10 @@ export class CategoryRepository implements OnModuleInit {
         },
       );
     } catch (error) {
-      this.logger.error('could not create the category title index', error);
+      this.logger.error(
+        'could not create the category title index',
+        errorSummary(error),
+      );
     }
   }
 

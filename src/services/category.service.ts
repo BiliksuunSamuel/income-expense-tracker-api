@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
@@ -31,7 +32,11 @@ export class CategoryService {
     try {
       return CommonResponses.OkResponse(await this.ensureCategories(user));
     } catch (error) {
-      this.logger.error('could not get categories', user.id, error);
+      this.logger.error(
+        'could not get categories',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting categories',
       );
@@ -98,7 +103,11 @@ export class CategoryService {
       await this.categoryRepository.create(category);
       return CommonResponses.CreatedResponse(category, 'Category added');
     } catch (error) {
-      this.logger.error('could not create category', user.id, error);
+      this.logger.error(
+        'could not create category',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while adding the category',
       );
@@ -185,7 +194,7 @@ export class CategoryService {
       }
       return CommonResponses.OkResponse(updated, 'Category updated');
     } catch (error) {
-      this.logger.error('could not update category', id, error);
+      this.logger.error('could not update category', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while updating the category',
       );
@@ -204,7 +213,11 @@ export class CategoryService {
         'Order saved',
       );
     } catch (error) {
-      this.logger.error('could not reorder categories', user.id, error);
+      this.logger.error(
+        'could not reorder categories',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while saving the order',
       );
@@ -240,7 +253,7 @@ export class CategoryService {
       const deleted = await this.categoryRepository.delete(id, user.id);
       return CommonResponses.OkResponse(deleted, 'Category deleted');
     } catch (error) {
-      this.logger.error('could not delete category', id, error);
+      this.logger.error('could not delete category', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while deleting the category',
       );

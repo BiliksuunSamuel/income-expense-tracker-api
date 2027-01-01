@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
@@ -29,7 +30,7 @@ export class SubscriptionMiddleware implements NestMiddleware {
       authInfo = await this.authService.getAuthDetails(req);
     } catch (error) {
       // Not 401, which would sign the app out.
-      this.logger.error('Could not check who is asking', error?.message);
+      this.logger.error('Could not check who is asking', errorSummary(error));
       return res
         .status(503)
         .send({ message: 'Service unavailable. Try again shortly.' });
@@ -72,7 +73,10 @@ export class SubscriptionMiddleware implements NestMiddleware {
 
       next();
     } catch (error) {
-      this.logger.error('Error in subscription middleware', error);
+      this.logger.error(
+        'Error in subscription middleware',
+        errorSummary(error),
+      );
       res.status(500).send({ message: 'Internal Server Error' });
     }
   }

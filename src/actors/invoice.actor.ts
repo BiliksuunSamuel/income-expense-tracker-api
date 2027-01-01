@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { BaseActor } from './base.actor';
 import { InjectModel } from '@nestjs/mongoose';
@@ -84,7 +85,7 @@ export class InvoiceActor extends BaseActor {
         const subscription = doc.toObject();
         this.logger.log(
           'Subscription created successfully for new user',
-          subscription,
+          subscription.id,
         );
 
         // Create invoice for the subscription
@@ -112,8 +113,8 @@ export class InvoiceActor extends BaseActor {
       } catch (error) {
         this.logger.error(
           'Error setting up subscription for new user',
-          msg,
-          error,
+          msg.user?.id,
+          errorSummary(error),
         );
       }
     },
@@ -128,7 +129,7 @@ export class InvoiceActor extends BaseActor {
     ) => {
       try {
         const { subscription, billingPlan } = msg;
-        this.logger.log('Creating invoice for subscription', subscription);
+        this.logger.log('Creating invoice for subscription', subscription.id);
         const billingCycle = getInvoiceStartDateAndEndDate(subscription);
         const status =
           billingPlan.price > 0
@@ -152,12 +153,12 @@ export class InvoiceActor extends BaseActor {
         });
 
         var invoice = doc.toObject();
-        this.logger.log('Invoice created successfully', invoice);
+        this.logger.log('Invoice created successfully', invoice.id);
       } catch (error) {
         this.logger.error(
           'Error creating invoice for subscription',
-          msg,
-          error,
+          msg.subscription?.id,
+          errorSummary(error),
         );
       }
     },

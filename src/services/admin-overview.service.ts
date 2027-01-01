@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -255,7 +256,7 @@ export class AdminOverviewService {
         }),
       });
     } catch (error) {
-      this.logger.error('Error building the admin overview', error);
+      this.logger.error('Error building the admin overview', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

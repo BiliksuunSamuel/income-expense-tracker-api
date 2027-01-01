@@ -131,9 +131,8 @@ it.each([401, 422])('does not retry or throw on %i', async (status) => {
   fetchMock.mockImplementation(async () => refused(status, 'not allowed'));
   await send();
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(of('error')[0].line).toContain(
-    `HTTP ${status} some_error: not allowed`,
-  );
+  expect(of('error')[0].line).toContain(`HTTP ${status} some_error`);
+  expect(of('error')[0].line).not.toContain('not allowed');
 });
 
 it.each([
@@ -164,7 +163,22 @@ it.each(['ResendApiKey', 'EmailFrom'])(
   },
 );
 
-it('hides what Resend repeats in its error', async () => {
+it.each([
+  `bad ${TO}`,
+  'Validation_Error',
+  'error 500',
+  'a'.repeat(41),
+  ['validation_error'],
+  undefined,
+])('leaves out a name that is not a plain word: %p', async (name) => {
+  fetchMock.mockImplementation(
+    async () => new Response(JSON.stringify({ name }), { status: 403 }),
+  );
+  await send();
+  expect(of('error')[0].line).toMatch(/: HTTP 403"\]$/);
+});
+
+it('logs nothing of what Resend says', async () => {
   const email = codeEmail(TO, CODE);
   fetchMock.mockImplementation(async () =>
     refused(

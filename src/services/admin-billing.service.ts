@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -157,7 +158,7 @@ export class AdminBillingService {
         })),
       });
     } catch (error) {
-      this.logger.error('Error loading an invoice', { id }, error);
+      this.logger.error('Error loading an invoice', { id }, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -242,7 +243,7 @@ export class AdminBillingService {
         })),
       });
     } catch (error) {
-      this.logger.error('Error listing subscriptions', error);
+      this.logger.error('Error listing subscriptions', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -275,7 +276,7 @@ export class AdminBillingService {
         results: await this.rows(result.results),
       });
     } catch (error) {
-      this.logger.error('Error listing invoices', error);
+      this.logger.error('Error listing invoices', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -67,7 +68,7 @@ export class AdminAuthService implements OnModuleInit {
       });
       this.logger.log('Created the first Owner from FirstAdminPhone');
     } catch (error) {
-      this.logger.error('Could not create the first Owner', error);
+      this.logger.error('Could not create the first Owner', errorSummary(error));
     }
   }
 
@@ -107,7 +108,7 @@ export class AdminAuthService implements OnModuleInit {
         'We sent you a code',
       );
     } catch (error) {
-      this.logger.error('Error starting admin sign-in', error);
+      this.logger.error('Error starting admin sign-in', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -132,7 +133,7 @@ export class AdminAuthService implements OnModuleInit {
         'We sent you a new code',
       );
     } catch (error) {
-      this.logger.error('Error resending admin code', error);
+      this.logger.error('Error resending admin code', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -200,7 +201,7 @@ export class AdminAuthService implements OnModuleInit {
         'Signed in',
       );
     } catch (error) {
-      this.logger.error('Error checking admin code', error);
+      this.logger.error('Error checking admin code', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

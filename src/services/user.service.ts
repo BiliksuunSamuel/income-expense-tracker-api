@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { AuthResponse } from 'src/dtos/auth/auth.response.dto';
@@ -19,8 +20,7 @@ export class UserService {
       this.logger.error(
         'an error occurred while updating user currency\n',
         userId,
-        currency,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<AuthResponse>(
         'An error occurred while updating user currency',

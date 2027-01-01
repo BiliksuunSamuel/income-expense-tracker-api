@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { BaseActor } from './base.actor';
 import { BudgetRepository } from 'src/repositories/budget.repository';
@@ -27,7 +28,7 @@ export class BudgetActor extends BaseActor {
       try {
         this.logger.debug(
           'received message to update budget details when transaction details is updated',
-          msg,
+          msg.budgetId,
         );
         const budgetId = msg.budgetId;
         const amount = msg.amount;
@@ -49,7 +50,7 @@ export class BudgetActor extends BaseActor {
       } catch (error) {
         this.logger.error(
           'an error occurred while processing budget update request',
-          msg,
+          msg.budgetId,
           ctx.name,
         );
       }
@@ -61,7 +62,7 @@ export class BudgetActor extends BaseActor {
     this.system,
     async (msg: Transaction, ctx) => {
       try {
-        this.logger.debug('received message to update budget details', msg);
+        this.logger.debug('received message to update budget details', msg.id);
         const budget = await this.budgetRepository.getById(msg.budgetId);
         if (!budget) {
           return;
@@ -80,12 +81,12 @@ export class BudgetActor extends BaseActor {
 
         await this.alertIfCrossed(budget, before);
 
-        this.logger.debug('budget details updated successfully', res);
+        this.logger.debug('budget details updated successfully');
       } catch (error) {
         this.logger.error(
           'an error occurred while updating budget details',
-          msg,
-          error,
+          msg.id,
+          errorSummary(error),
         );
       }
     },

@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -88,7 +89,7 @@ export class BillingCycleService {
       await this.issueRenewals(now);
       await this.expireLapsed(now);
     } catch (error) {
-      this.logger.error('Error running the billing cycle', error);
+      this.logger.error('Error running the billing cycle', errorSummary(error));
     }
   }
 

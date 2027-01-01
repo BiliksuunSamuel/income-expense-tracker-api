@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { spawnStateless } from 'nact';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
@@ -31,7 +32,12 @@ export class CategoryActor extends BaseActor {
           msg.kind,
         );
       } catch (error) {
-        this.logger.error('could not remember category', msg, ctx.name, error);
+        this.logger.error(
+          'could not remember category',
+          msg.user?.id,
+          ctx.name,
+          errorSummary(error),
+        );
       }
     },
   );

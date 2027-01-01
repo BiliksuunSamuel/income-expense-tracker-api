@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { NextFunction, Request, Response } from 'express';
@@ -19,7 +20,6 @@ export class AuthMiddleware implements NestMiddleware {
       const paginationInfo = toPaginationInfo(query);
       req.query['page'] = paginationInfo.page as any;
       req.query['pageSize'] = paginationInfo.pageSize as any;
-      this.logger.log('request query details', req.query);
     }
     if (token) {
       const session = await checkSession(
@@ -36,7 +36,10 @@ export class AuthMiddleware implements NestMiddleware {
           .send({ message: 'This account is suspended. Contact support.' });
       }
       if (session.status === 'unavailable') {
-        this.logger.error('Error in AuthMiddleware', session.error?.message);
+        this.logger.error(
+          'Error in AuthMiddleware',
+          errorSummary(session.error),
+        );
         return res
           .status(503)
           .send({ message: 'Service unavailable. Try again shortly.' });

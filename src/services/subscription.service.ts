@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -172,11 +173,7 @@ export class SubscriptionService {
           : "Couldn't reach Paystack. Pay from your invoices to start the plan.",
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while buying subscription',
-        request,
-        authUser,
-        error,
+      this.logger.error('An error occurred while buying subscription', authUser?.id, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -230,19 +227,13 @@ export class SubscriptionService {
         renewalInvoiceId: renewal?.id ?? null,
         graceEndsAt: paid ? graceEndsAt(activeSubscription.endDate) : null,
       };
-      this.logger.log('User active subscription fetched successfully', {
-        userId,
-        response,
-      });
+      this.logger.log('User active subscription fetched successfully', { userId });
       return CommonResponses.OkResponse(
         response,
         'User active subscription fetched successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while fetching user active subscription',
-        { userId },
-        error,
+      this.logger.error('An error occurred while fetching user active subscription', { userId }, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -269,16 +260,13 @@ export class SubscriptionService {
         return CommonResponses.NotFoundResponse('Billing plan not found');
       }
       const response = toResponse(subscription, billingPlan);
-      this.logger.log('Subscription fetched successfully', { id, response });
+      this.logger.log('Subscription fetched successfully', { id });
       return CommonResponses.OkResponse(
         response,
         'Subscription fetched successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while fetching subscription by id',
-        { id },
-        error,
+      this.logger.error('An error occurred while fetching subscription by id', { id }, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -324,10 +312,7 @@ export class SubscriptionService {
         'Subscriptions fetched successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while filtering subscriptions',
-        filter,
-        error,
+      this.logger.error('An error occurred while filtering subscriptions', errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }

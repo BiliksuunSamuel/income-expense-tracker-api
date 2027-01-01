@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -29,17 +30,13 @@ export class BillingPlanService {
         createdBy: authUser?.email ?? 'system',
         id: generateId(),
       });
-      this.logger.log('New billing plan created', doc.toObject());
+      this.logger.log('New billing plan created', doc.id);
       return CommonResponses.CreatedResponse(
         calculateYearlyPrice(doc.toObject()),
         'Billing plan created successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while creating billing plan',
-        request,
-        authUser,
-        error,
+      this.logger.error('An error occurred while creating billing plan', authUser?.id, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -63,17 +60,13 @@ export class BillingPlanService {
         this.logger.warn(`Billing plan with id ${id} not found`);
         return CommonResponses.NotFoundResponse('Billing plan not found');
       }
-      this.logger.log('Billing plan updated successfully', doc);
+      this.logger.log('Billing plan updated successfully', id);
       return CommonResponses.OkResponse(
         calculateYearlyPrice(doc),
         'Billing plan updated successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while updating billing plan',
-        request,
-        authUser,
-        error,
+      this.logger.error('An error occurred while updating billing plan', authUser?.id, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -102,7 +95,7 @@ export class BillingPlanService {
         'Billing plans retrieved successfully',
       );
     } catch (error) {
-      this.logger.error('An error occurred while fetching public plans', error);
+      this.logger.error('An error occurred while fetching public plans', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }
@@ -119,9 +112,7 @@ export class BillingPlanService {
         'Billing plans retrieved successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while fetching billing plans',
-        error,
+      this.logger.error('An error occurred while fetching billing plans', errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -135,16 +126,13 @@ export class BillingPlanService {
         this.logger.warn(`Billing plan with id ${id} not found`);
         return CommonResponses.NotFoundResponse('Billing plan not found');
       }
-      this.logger.log('Billing plan retrieved successfully', plan);
+      this.logger.log('Billing plan retrieved successfully', id);
       return CommonResponses.OkResponse(
         calculateYearlyPrice(plan),
         'Billing plan retrieved successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while fetching billing plan by id',
-        { id },
-        error,
+      this.logger.error('An error occurred while fetching billing plan by id', { id }, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }
@@ -164,10 +152,7 @@ export class BillingPlanService {
         'Billing plan deleted successfully',
       );
     } catch (error) {
-      this.logger.error(
-        'An error occurred while deleting billing plan',
-        { id },
-        error,
+      this.logger.error('An error occurred while deleting billing plan', { id }, errorSummary(error)
       );
       return CommonResponses.InternalServerErrorResponse();
     }

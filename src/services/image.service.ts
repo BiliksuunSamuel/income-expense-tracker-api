@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import * as cloudinary from 'cloudinary';
 import { cloudinaryConfiguration } from 'src/cloudinary.config';
@@ -22,8 +23,8 @@ export class ImageService {
       return res;
     } catch (error) {
       this.logger.error(
-        error,
         'an error occured while uploading file to cloudinary',
+        errorSummary(error),
       );
       return null;
     }

@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -102,7 +103,11 @@ export class PrivacyService {
         ),
       );
     } catch (error) {
-      this.logger.error('could not export user data', user.id, error);
+      this.logger.error(
+        'could not export user data',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while preparing your data',
       );
@@ -155,13 +160,16 @@ export class PrivacyService {
         this.imageService
           .deleteCloudinaryImage({ id: publicId, url: r.invoiceUrl })
           .catch((e) =>
-            this.logger.warn(`could not delete receipt ${publicId}`, e),
+            this.logger.warn(
+              `could not delete receipt ${publicId}`,
+              errorSummary(e),
+            ),
           );
       }
       this.logger.log(`deleted account ${id}`);
       return CommonResponses.OkResponse(true, 'Account deleted');
     } catch (error) {
-      this.logger.error('could not delete account', id, error);
+      this.logger.error('could not delete account', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while deleting your account. Please try again.',
       );

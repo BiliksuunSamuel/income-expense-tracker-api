@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { EDGE_KEY_HEADER } from './edge-key';
+import { errorSummary } from 'src/utils/log';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -16,11 +16,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const requestBody = ctx.getRequest().body;
-    const requestMethod = ctx.getRequest().method;
-    const requestUrl = ctx.getRequest().url;
-    const requestHeaders = ctx.getRequest().headers;
-    const requestQuery = ctx.getRequest().query;
+    const request = ctx.getRequest();
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -32,20 +28,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getResponse()
         : 'Internal server error';
 
-    this.logger.error(`HTTP Exception:`, JSON.stringify(message), exception, {
-      // Sign-in bodies hold passwords and codes; the header holds the token.
-      requestBody: /\/(authentication|admin\/auth)\//.test(requestUrl)
-        ? '[hidden]'
-        : requestBody,
-      requestMethod,
-      requestUrl,
-      requestHeaders: {
-        ...requestHeaders,
-        authorization: undefined,
-        [EDGE_KEY_HEADER]: undefined,
-      },
-      requestQuery,
-    });
+    // No body, query or headers, on any route: they hold what people typed
+    // and what signs them in.
+    const path = (request.originalUrl ?? request.url).split('?')[0];
+    const said =
+      exception instanceof HttpException
+        ? ((message as any)?.message ?? message)
+        : exception;
+    this.logger.error(
+      `${request.method} ${path} ${status}: ${errorSummary(
+        Array.isArray(said) ? said.join(', ') : said,
+      )}`,
+    );
 
     response.status(status).json({
       success: false,

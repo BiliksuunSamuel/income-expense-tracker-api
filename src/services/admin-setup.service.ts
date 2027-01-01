@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -60,7 +61,7 @@ export class AdminSetupService {
           .sort((a, b) => a.price - b.price),
       );
     } catch (error) {
-      this.logger.error('Error listing plans', error);
+      this.logger.error('Error listing plans', errorSummary(error));
       return CommonResponses.InternalServerErrorResponse();
     }
   }

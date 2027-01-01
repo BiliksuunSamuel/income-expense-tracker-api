@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Controller, Logger, Post, Req, Res } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Request, Response } from 'express';
@@ -36,7 +37,10 @@ export class PaystackWebhookController {
     } catch (error) {
       // 200 regardless: Paystack retries otherwise, and the app's confirm or
       // the re-check settles it.
-      this.logger.error("couldn't handle a Paystack webhook", error);
+      this.logger.error(
+        "couldn't handle a Paystack webhook",
+        errorSummary(error),
+      );
     }
     response.status(200).send();
   }

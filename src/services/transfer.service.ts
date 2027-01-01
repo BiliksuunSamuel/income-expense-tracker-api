@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { UserJwtDetails } from 'src/dtos/auth/user.jwt.details';
@@ -31,7 +32,11 @@ export class TransferService {
       );
       return CommonResponses.OkResponse(res);
     } catch (error) {
-      this.logger.error('could not get transfers', user.id, error);
+      this.logger.error(
+        'could not get transfers',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while getting transfers',
       );
@@ -82,7 +87,11 @@ export class TransferService {
       });
       return CommonResponses.OkResponse(true, 'Transfer saved');
     } catch (error) {
-      this.logger.error('could not create transfer', user.id, error);
+      this.logger.error(
+        'could not create transfer',
+        user.id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while saving the transfer',
       );
@@ -98,7 +107,7 @@ export class TransferService {
       if (!res) return CommonResponses.NotFoundResponse('Transfer not found');
       return CommonResponses.OkResponse(res, 'Transfer deleted');
     } catch (error) {
-      this.logger.error('could not delete transfer', id, error);
+      this.logger.error('could not delete transfer', id, errorSummary(error));
       return CommonResponses.InternalServerErrorResponse(
         'An error occurred while deleting the transfer',
       );

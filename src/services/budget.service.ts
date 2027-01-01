@@ -1,3 +1,4 @@
+import { errorSummary } from 'src/utils/log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ApiResponseDto } from 'src/common/api.response.dto';
 import { PagedResults } from 'src/common/paged.results.dto';
@@ -23,7 +24,11 @@ export class BudgetService {
       }
       return CommonResponses.OkResponse(budget, 'Budget deleted successfully');
     } catch (error) {
-      this.logger.error('an error occurred while deleting budget', id, error);
+      this.logger.error(
+        'an error occurred while deleting budget',
+        id,
+        errorSummary(error),
+      );
       return CommonResponses.InternalServerErrorResponse<Budget>();
     }
   }
@@ -34,7 +39,7 @@ export class BudgetService {
     user: UserJwtDetails,
   ): Promise<ApiResponseDto<Budget>> {
     try {
-      this.logger.debug('request to update budget', id, request, user);
+      this.logger.debug('request to update budget', id, user?.id);
       const budget = await this.budgetRepository.update(id, request, user);
       if (!budget) {
         return CommonResponses.NotFoundResponse<Budget>();
@@ -44,9 +49,8 @@ export class BudgetService {
       this.logger.error(
         'an error occurred while updating budget',
         id,
-        request,
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Budget>();
     }
@@ -58,7 +62,7 @@ export class BudgetService {
     user: UserJwtDetails,
   ): Promise<ApiResponseDto<Budget>> {
     try {
-      this.logger.debug('request to create budget', request, user);
+      this.logger.debug('request to create budget', user?.id);
       const budget = await this.budgetRepository.create(request, user);
       return CommonResponses.CreatedResponse(
         budget,
@@ -67,9 +71,8 @@ export class BudgetService {
     } catch (error) {
       this.logger.error(
         'an error occurred while creating budget',
-        request,
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Budget>();
     }
@@ -87,7 +90,7 @@ export class BudgetService {
       this.logger.error(
         'an error occurred while getting budget by id',
         id,
-        error,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<Budget>();
     }
@@ -104,9 +107,8 @@ export class BudgetService {
     } catch (error) {
       this.logger.error(
         'an error occurred while filtering budget',
-        filter,
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<
         PagedResults<Budget>
@@ -124,8 +126,8 @@ export class BudgetService {
     } catch (error) {
       this.logger.error(
         'an error occurred while getting budgets for dropdown',
-        user,
-        error,
+        user?.id,
+        errorSummary(error),
       );
       return CommonResponses.InternalServerErrorResponse<
         BudgetForDropdownDto[]
